@@ -107,9 +107,20 @@ def _make_settings(session, task: dict[str, Any], output_dir: Path) -> dict[str,
         raise RuntimeError(f"WanGP did not return default settings for model {MODEL_TYPE!r}.")
 
     settings = dict(defaults)
+    original_prompt = str(task.get("prompt") or "").strip()
+    motion_direction = (
+        "Natural real-time motion at a normal-to-brisk pace. Keep characters visibly alive "
+        "with continuous, purposeful movement and clear, fluid body and hand gestures; "
+        "include responsive head and facial movement when appropriate. Actions should feel "
+        "energetic and physically natural, never slow motion, sluggish, frozen, or like a "
+        "static pose. Match movement intensity to the described scene: do not add walking "
+        "or running when the scene does not call for it. Preserve each character's identity, "
+        "face, clothing, and proportions throughout the shot."
+    )
+    enhanced_prompt = f"{original_prompt}\\n\\nMotion direction: {motion_direction}" if original_prompt else ""
     settings.update({
         "model_type": MODEL_TYPE,
-        "prompt": str(task.get("prompt") or "").strip(),
+        "prompt": enhanced_prompt,
         "resolution": _resolution(str(task.get("aspectRatio") or "16:9")),
         "video_length": f"{duration}s",
         "duration_seconds": duration,
