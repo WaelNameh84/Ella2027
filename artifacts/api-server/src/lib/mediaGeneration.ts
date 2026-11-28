@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isIP } from "node:net";
@@ -737,17 +737,21 @@ export async function trimGeneratedVideo(bytes: Buffer, durationSeconds: number)
   const target = Math.max(1, Math.min(600, Number.isFinite(durationSeconds) ? durationSeconds : 5));
   if (!bytes.length || bytes.length > 250 * 1024 * 1024) throw new Error("Generated video is empty or too large to trim.");
 
-  // MP4 files often place the moov index at the end. Piping such a file to
-  // FFmpeg (pipe:0) is non-seekable and can produce "partial file" errors.
-  // Write the validated input to a temporary file so FFmpeg can seek normally.
+  // Both input AND output must be regular files: MP4 muxing needs a seekable
+  // destination to write/update its header and movie index.
   const tempDir = await mkdtemp(join(tmpdir(), "ella-video-trim-"));
   const inputPath = join(tempDir, "input.mp4");
+  const outputPath = join(tempDir, "output.mp4");
   try {
     await writeFile(inputPath, bytes);
-    return await new Promise<Buffer>((resolvePromise, rejectPromise) => {
-      const child = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-i", inputPath, "-t", String(target), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
-      const chunks: Buffer[] = [];
-      let total = 0;
+    await new Promise<void>((resolvePromise, rejectPromise) => {
+      const child = spawn("ffmpeg", [
+        "-hide_banner", "-loglevel", "error", "-nostdin",
+        "-i", inputPath, "-t", String(target),
+        "-map", "0:v:0", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-c:a", "aac", "-movflags", "+faststart", "-y", outputPath,
+      ], { stdio: ["ignore", "ignore", "pipe"] });
       let errorText = "";
       let settled = false;
       const finish = (error?: Error) => {
@@ -758,21 +762,11 @@ export async function trimGeneratedVideo(bytes: Buffer, durationSeconds: number)
           child.kill("SIGKILL");
           rejectPromise(error);
         } else {
-          const output = Buffer.concat(chunks);
-          if (!output.length) rejectPromise(new Error("Could not trim the generated video to the requested duration."));
-          else resolvePromise(output);
+          resolvePromise();
         }
       };
       const timeout = setTimeout(() => finish(new Error("Video duration correction timed out.")), 180_000);
-      child.stdout.on("data", (chunk: Buffer) => {
-        total += chunk.length;
-        if (total > 250 * 1024 * 1024) {
-          finish(new Error("Trimmed video exceeds the allowed file size."));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      child.stderr.on("data", (chunk: Buffer) => { errorText = (errorText + String(chunk)).slice(-2000); });
+      child.stderr.on("data", (chunk: Buffer) => { errorText = (errorText + String(chunk)).slice(-4000); });
       child.once("error", () => finish(new Error("FFmpeg is unavailable for enforcing the requested video duration.")));
       child.once("close", (code) => {
         if (settled) return;
@@ -780,6 +774,13 @@ export async function trimGeneratedVideo(bytes: Buffer, durationSeconds: number)
         else finish();
       });
     });
+
+    const output = await readFile(outputPath);
+    if (!output.length || output.length > 250 * 1024 * 1024) {
+      throw new Error("FFmpeg produced an empty or oversized trimmed video.");
+    }
+    await validateGeneratedMp4(output);
+    return output;
   } finally {
     await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
   }
