@@ -176,10 +176,21 @@ export async function generateWithEllaKaggleStudio(token: string, prompt: string
     if (Array.isArray(value)) { for (const item of value) { const found = findFile(item); if (found) return found; } }
     if (value && typeof value === "object") {
       const obj = value as Record<string, unknown>;
+      // Gradio FileData normally includes a browser URL. Some Gradio versions
+      // return only the server-side path; that path must be requested through
+      // Gradio's file endpoint, not as a URL rooted at /kaggle/working/.
       for (const key of ["url", "path"]) if (typeof obj[key] === "string") {
         const candidate = String(obj[key]);
         if (/^https:\/\//.test(candidate)) return candidate;
-        if (candidate.startsWith("/")) return new URL(candidate, base).toString();
+        if (candidate.startsWith("/gradio_api/file=") || candidate.startsWith("/file=")) {
+          return new URL(candidate, base).toString();
+        }
+        if (candidate.startsWith("/")) {
+          const fileEndpoint = key === "path"
+            ? `/gradio_api/file=${candidate}`
+            : candidate;
+          return new URL(fileEndpoint, base).toString();
+        }
       }
       for (const key of ["video", "value", "data"]) { const found = findFile(obj[key]); if (found) return found; }
     }
