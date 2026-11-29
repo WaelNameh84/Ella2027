@@ -17,6 +17,7 @@ import {
 import { transcribeAudio } from "../src/lib/transcription.ts";
 import { validateUploadedImage, saveGeneratedAsset, readGeneratedAsset } from "../src/lib/studioAssets.ts";
 import { listAiHordeModels, submitAiHordeImage } from "../src/lib/aiHorde.ts";
+import { buildSceneVideoQueue } from "../src/lib/sceneVideoQueue.ts";
 
 function mockFetch(t, implementation) {
   const originalFetch = globalThis.fetch;
@@ -579,4 +580,46 @@ test("Cloudinary partial configuration fails clearly instead of silently falling
     ),
     /only partially configured/i,
   );
+});
+
+
+test("automatic video queue creates one ordered, scene-owned job for 1, 5, 6, and 10 scenes", () => {
+  for (const count of [1, 5, 6, 10]) {
+    const scenes = Array.from({ length: count }, (_, index) => ({
+      id: `scene-${index + 1}`,
+      sortOrder: index,
+    })).reverse();
+    const plan = buildSceneVideoQueue(scenes, {
+      providerKeyId: "video-provider",
+      model: "ella-test-model",
+      localWorker: false,
+    });
+
+    assert.equal(plan.length, count);
+    assert.deepEqual(plan.map((item) => item.sceneId), Array.from({ length: count }, (_, index) => `scene-${index + 1}`));
+    assert.deepEqual(plan.map((item) => item.input.sceneId), plan.map((item) => item.sceneId));
+    assert.equal(new Set(plan.map((item) => item.input.sceneId)).size, count);
+    assert.ok(plan.every((item) => item.stage === "queued"));
+    assert.ok(plan.every((item) => item.input.providerKeyId === "video-provider"));
+    assert.ok(plan.every((item) => item.input.model === "ella-test-model"));
+    assert.deepEqual(plan.map((item) => item.offsetMs), Array.from({ length: count }, (_, index) => index));
+  }
+});
+
+test("Kaggle scene queue preserves worker routing without sharing scene ownership", () => {
+  const plan = buildSceneVideoQueue([
+    { id: "scene-b", sortOrder: 1 },
+    { id: "scene-a", sortOrder: 0 },
+  ], {
+    providerKeyId: "kaggle-provider",
+    model: "ella-kaggle-model",
+    localWorker: true,
+  });
+
+  assert.deepEqual(plan.map((item) => item.input.sceneId), ["scene-a", "scene-b"]);
+  assert.ok(plan.every((item) => item.stage === "kaggle_waiting"));
+  assert.ok(plan.every((item) => item.input.worker === "kaggle-ltx"));
+  assert.ok(plan.every((item) => item.input.mode === "text"));
+  assert.ok(plan.every((item) => item.input.approvePotentialCharges === true));
+  assert.notEqual(plan[0].input, plan[1].input);
 });
