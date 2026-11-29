@@ -80,7 +80,7 @@ function choiceValue(component: GradioComponent | undefined, terms: string[], fa
   return component?.props?.value ?? (Array.isArray(choices[0]) ? choices[0][1] : choices[0]) ?? fallback;
 }
 
-function inputValue(component: GradioComponent | undefined, index: number, prompt: string, duration: number, width: number, height: number, imagePath: string | null): unknown {
+function inputValue(component: GradioComponent | undefined, index: number, prompt: string, negativePrompt: string, duration: number, width: number, height: number, imagePath: string | null): unknown {
   const label = normalized(component?.props?.label);
   const type = normalized(component?.type);
   if (index === 0 || label.includes("mode")) return choiceValue(component, ["text to video", "text2video", "text"], "Text to Video");
@@ -88,7 +88,7 @@ function inputValue(component: GradioComponent | undefined, index: number, promp
   if (index === 2 || label.includes("prompt")) return prompt;
   if (index === 3 || label.includes("manualscenes")) return "";
   if (index === 4 || label.includes("narration")) return "";
-  if (index === 5 || label.includes("negative")) return "";
+  if (index === 5 || label.includes("negative")) return negativePrompt;
   if (index === 6 || label.includes("imageinput")) return imagePath ? { path: imagePath, url: null, orig_name: "reference.png", meta: { _type: "gradio.FileData" } } : null;
   if (index === 7 || label.includes("audioinput")) return null;
   if (index === 8 || label.includes("enablevoice") || type.includes("checkbox")) return false;
@@ -146,9 +146,21 @@ export async function generateWithEllaKaggleStudio(token: string, prompt: string
   const dependency = config.dependencies?.find((item) => String(item.api_name ?? "").replace(/^\//, "") === "run_studio");
   if (!dependency || !Array.isArray(dependency.inputs)) throw new Error("The connected Gradio app does not expose /run_studio.");
   const components = new Map((config.components ?? []).map((component) => [component.id, component]));
+  const requestedDuration = Math.round(durationSeconds);
+  if (!Number.isFinite(requestedDuration) || requestedDuration < 1 || requestedDuration > 10) {
+    throw new Error("Ella Kaggle LTX currently supports up to 10 seconds per generated scene. Split longer stories into scenes of 10 seconds or less.");
+  }
+  const negativePrompt = [
+    "ghosting", "double exposure", "frame blending", "motion trails", "flicker",
+    "duplicate person", "duplicate face", "deformed face", "deformed hands",
+    "extra fingers", "extra limbs", "rubbery anatomy", "warped body",
+    "sliding feet", "floating objects", "blurred subject", "waxy skin",
+    "plastic skin", "surreal anatomy", "unmotivated gestures", "static frozen pose",
+    "slow motion", "dreamlike imagery", "painterly rendering", "video game CGI",
+  ].join(", ");
   const ratio = aspectRatio === "9:16" ? [480, 832] : aspectRatio === "1:1" ? [640, 640] : [832, 480];
   const uploaded = referenceImage ? await uploadReference(base, referenceImage) : null;
-  const data = dependency.inputs.map((id, index) => inputValue(components.get(id), index, prompt, Math.max(1, Math.min(60, Math.round(durationSeconds))), ratio[0], ratio[1], uploaded));
+  const data = dependency.inputs.map((id, index) => inputValue(components.get(id), index, prompt, negativePrompt, requestedDuration, ratio[0], ratio[1], uploaded));
   const submit = await fetch(`${base}/gradio_api/call/run_studio`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
