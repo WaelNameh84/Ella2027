@@ -720,6 +720,7 @@ function scenePrompt(project: typeof projectsTable.$inferSelect, scene: typeof s
     characterBible.length ? `Character continuity bible: ${characterBible.join(" ")}` : "",
     "ACTION-FIRST RENDERING: Depict the exact physical action described for this scene as the main subject of the frame. Story action takes priority over decorative scenery. Do not substitute an empty room, static portrait, generic establishing shot, or a previous scene composition. Show named props or discoveries clearly when relevant. Preserve character identity while allowing location, pose, framing, and action to change according to this scene.",
     "Keep the same character identities, face details, hair, clothing, color palette, and world design across the entire film.",
+    "TEMPORAL ACTION QUALITY: Render one continuous, physically plausible action at normal real-time speed. Show a readable action arc with natural anticipation, contact, follow-through and a visible result. Keep the main subject sharp and singular in every frame; preserve face, hands, costume, object ownership, body proportions and screen direction. Use stable exposure and coherent lighting. Avoid slow motion, frozen posing, random hand gestures, ghosting, double exposure, frame blending, motion trails, flicker, duplicate people, extra fingers, warped anatomy, sliding feet and object teleportation.",
   ].filter(Boolean).join("\n");
 }
 
