@@ -26,6 +26,7 @@ import { isZeroSpendMode, ZERO_SPEND_ERROR } from "./spendingGuard";
 import { createTestImage, createTestWav } from "./freeTestProvider";
 import { generatePiperNarration, PIPER_LOCAL_PROVIDER_KEY } from "./piperTts";
 import { AI_HORDE_PROVIDER_KEY, describeAiHordeStatus, listAiHordeModels, submitAiHordeImage, waitForAiHordeImage } from "./aiHorde";
+import { buildSceneVideoQueue } from "./sceneVideoQueue";
 
 type SceneDraft = {
   title: string;
@@ -604,36 +605,31 @@ async function processScriptJob(job: typeof studioJobsTable.$inferSelect): Promi
         throw new Error("Automatic video generation could not be queued because the selected video provider is no longer ready or approved.");
       }
       const localWorker = videoKey.provider === "local-video-worker";
-      const orderedScenes = [...insertedScenes].sort((a, b) => a.sortOrder - b.sortOrder);
+      const queuePlan = buildSceneVideoQueue(insertedScenes, {
+        providerKeyId: videoKey.id,
+        model: input.videoModel!.trim(),
+        localWorker,
+      });
       let queuedVideoJobs = 0;
       const queueTime = Date.now();
-      // Insert each scene as its own durable job in storyboard order.
-      // Keeping this explicit also lets the transaction verify that no scene was skipped.
-      for (const [index, scene] of orderedScenes.entries()) {
+      for (const entry of queuePlan) {
         const [queuedJob] = await tx.insert(studioJobsTable).values({
           userId: job.userId,
           projectId: project.id,
           jobType: "video",
-          stage: localWorker ? "kaggle_waiting" : "queued",
-          input: {
-            sceneId: scene.id,
-            providerKeyId: videoKey.id,
-            model: input.videoModel!.trim(),
-            mode: "text",
-            approvePotentialCharges: true,
-            ...(localWorker ? { worker: "kaggle-ltx" } : {}),
-          },
-          message: localWorker ? "Queued automatically; waiting for the Kaggle LTX worker." : "Queued automatically from the storyboard.",
-          createdAt: new Date(queueTime + index),
-          updatedAt: new Date(queueTime + index),
+          stage: entry.stage,
+          input: entry.input,
+          message: entry.message,
+          createdAt: new Date(queueTime + entry.offsetMs),
+          updatedAt: new Date(queueTime + entry.offsetMs),
         }).returning({ id: studioJobsTable.id });
         if (!queuedJob?.id) {
-          throw new Error(`Could not queue video generation for scene ${scene.sortOrder + 1}.`);
+          throw new Error(`Could not queue video generation for scene ${entry.sceneId}.`);
         }
         queuedVideoJobs += 1;
       }
-      if (queuedVideoJobs !== orderedScenes.length) {
-        throw new Error(`Only ${queuedVideoJobs} of ${orderedScenes.length} scene videos were queued.`);
+      if (queuedVideoJobs !== queuePlan.length) {
+        throw new Error(`Only ${queuedVideoJobs} of ${queuePlan.length} scene videos were queued.`);
       }
       console.info(`[studio] Queued ${queuedVideoJobs} video jobs for ${orderedScenes.length} storyboard scenes in order.`);
     }
