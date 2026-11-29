@@ -1,0 +1,26 @@
+id,area,feature,priority,status,evidence,verification_needed
+F001,Core,Arabic-first responsive film studio,P0,implemented-unverified,PROGRESS.md and App.tsx,authenticated mobile and desktop walkthrough
+F002,Planning,Premise to script/storyboard,P0,implemented-unverified,studioJobs.ts and studio.ts,live text-provider integration test
+F003,Characters,Character bible with stable IDs,P0,implemented-unverified,studioJobs.ts and autonomousStudio.ts,verify persistence and cross-scene consistency
+F004,Scenes,Create/edit/duplicate/delete scenes,P0,implemented-unverified,studio.ts and App.tsx,authenticated CRUD flow
+F005,Images,Per-scene image generation,P0,implemented-unverified,generation.ts and studioJobs.ts,provider-backed image generation
+F006,Video,Per-scene video generation,P0,implemented-unverified,generation.ts and mediaGeneration.ts,real worker/provider generation
+F007,Video,Batch generation for missing scene videos,P0,implemented-unverified,studioJobs.ts and generation.ts,5/6/10 scene isolation test
+F008,Voice,Narration generation,P1,implemented-unverified,mediaGeneration.ts and piperTts.ts,Arabic and English audio checks
+F009,Subtitles,Subtitle timing and burn-in,P1,implemented-unverified,videoExport.ts and TECHNICAL_AUDIT.md,verify subtitle sync on real assets
+F010,Export,MP4 H.264 export,P0,partially-verified,TECHNICAL_AUDIT.md,full project export with real audio/video
+F011,Timeline,Editable montage and transitions,P1,implemented-unverified,videoExport.ts and App.tsx,interactive timeline walkthrough
+F012,Providers,Encrypted provider-key storage,P0,reported-verified,TECHNICAL_AUDIT.md,security regression test
+F013,Providers,Provider status and credential test,P0,implemented-unverified,providerRegistry.ts and studio.ts,test real keys only with explicit consent
+F014,Providers,Automatic provider failover,P1,implemented-unverified,studioJobs.ts,simulate rate limit quota and outage
+F015,Providers,Explicit paid-call approval,P0,implemented-unverified,generation.ts and PROGRESS.md,verify all entry points reject missing consent
+F016,Continuity,Scene continuity validation,P1,implemented-unverified,autonomousStudio.ts,unit tests and real storyboard audit
+F017,Continuity,Visual identity consistency,P0,not-guaranteed,model/provider capability limitation,reference-conditioned multi-scene evaluation
+F018,Storage,Durable generated media persistence,P0,at-risk,TECHNICAL_AUDIT.md and studioAssets.ts,verify Cloudinary/object-storage read-write and redeploy survival
+F019,Jobs,Queue/retry/recovery lifecycle,P0,implemented-unverified,studioJobs.ts and generation.ts,worker outage and retry integration tests
+F020,Jobs,Accurate monotonic progress and timestamps,P1,implemented-unverified,studioJobs.ts and UI,delayed-job progress regression test
+F021,Worker,Kaggle worker registration and callbacks,P0,implemented-unverified,ellaKaggleStudio.ts and worker routes,full worker lifecycle test
+F022,Mobile,iPhone-safe controls and layout,P1,reported-verified,PROGRESS.md,authenticated studio walkthrough at narrow viewport
+F023,Security,User/project/scene ownership enforcement,P0,implemented-unverified,generation.ts and studio.ts,authorization integration tests
+F024,Observability,Structured job errors and diagnostics,P1,implemented-unverified,studioJobs.ts and UI,error taxonomy and retry guidance audit
+F025,Free mode,Zero-spend safeguards,P0,implemented-unverified,spendingGuard.ts and routes,verify no-charge mode across all provider paths
