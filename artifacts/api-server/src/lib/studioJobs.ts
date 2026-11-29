@@ -631,7 +631,7 @@ async function processScriptJob(job: typeof studioJobsTable.$inferSelect): Promi
       if (queuedVideoJobs !== queuePlan.length) {
         throw new Error(`Only ${queuedVideoJobs} of ${queuePlan.length} scene videos were queued.`);
       }
-      console.info(`[studio] Queued ${queuedVideoJobs} video jobs for ${orderedScenes.length} storyboard scenes in order.`);
+      console.info(`[studio] Queued ${queuedVideoJobs} video jobs for ${queuePlan.length} storyboard scenes in order.`);
     }
 
     const actualDuration = generated!.scenes.reduce((total, scene) => total + scene.durationSeconds, 0);
