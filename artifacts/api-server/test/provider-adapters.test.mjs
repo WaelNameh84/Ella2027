@@ -15,7 +15,7 @@ import {
   ProviderCallError,
 } from "../src/lib/mediaGeneration.ts";
 import { transcribeAudio } from "../src/lib/transcription.ts";
-import { validateUploadedImage } from "../src/lib/studioAssets.ts";
+import { validateUploadedImage, saveGeneratedAsset, readGeneratedAsset } from "../src/lib/studioAssets.ts";
 import { listAiHordeModels, submitAiHordeImage } from "../src/lib/aiHorde.ts";
 
 function mockFetch(t, implementation) {
