@@ -28,7 +28,7 @@ Ella 2027 is an Arabic-first AI film/video production studio. The intended journ
 3. **Provider management:** provider credentials are encrypted server-side; status, priority, cooldown and optional rotation/failover are represented in code. The provider registry includes multiple text/image/video/audio integrations, but catalog visibility must not be confused with a working integration.
 4. **Continuity:** a character bible and director continuity rules exist. Automated continuity audit checks character IDs, location, lighting and missing scene action. These checks do not prove visual identity consistency in generated video.
 5. **Export:** FFmpeg composes scene assets, narration, subtitles and audio into MP4; ffprobe validates output. A successful synthetic export test is not evidence that every real provider asset or full project export succeeds.
-6. **Persistence:** project/job metadata is stored in PostgreSQL. The technical audit flags generated media files under local `generated-artifacts` as a deployment-persistence risk unless durable object storage is configured.
+6. **Persistence:** project/job metadata is stored in PostgreSQL. `studioAssets.ts` supports Cloudinary when all three `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` variables are configured; otherwise it falls back to local `generated-artifacts`. Durability therefore depends on Render environment configuration and a successful Cloudinary write/read test.
 
 ## Findings — strengths
 
