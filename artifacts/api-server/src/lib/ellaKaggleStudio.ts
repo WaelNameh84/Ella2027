@@ -184,7 +184,13 @@ export async function generateWithEllaKaggleStudio(token: string, prompt: string
   try { output = JSON.parse(complete); } catch { throw new Error("Gradio returned an unreadable generation result."); }
   const values = Array.isArray(output) ? output : [output];
   const findFile = (value: unknown): string | null => {
-    if (typeof value === "string" && /^https:\/\//.test(value)) return value;
+    if (typeof value === "string") {
+      if (/^https:\/\//.test(value)) return value;
+      if (value.startsWith("/gradio_api/file=") || value.startsWith("/file=")) {
+        return new URL(value, base).toString();
+      }
+      return null;
+    }
     if (Array.isArray(value)) { for (const item of value) { const found = findFile(item); if (found) return found; } }
     if (value && typeof value === "object") {
       const obj = value as Record<string, unknown>;
