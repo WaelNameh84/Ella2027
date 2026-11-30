@@ -14,32 +14,33 @@ type WorkerStatus = {
 
 let registeredWorker: WorkerStatus | null = null;
 
-function suppliedWorkerToken(req: Request): string {
+function suppliedWorkerTokens(req: Request): string[] {
   const authorization = req.header("Authorization") ?? "";
   const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
-  const candidates = [
+  return [
     bearer,
     req.header("X-Worker-Token"),
     req.header("X-Ella-Worker-Token"),
     req.header("X-Kaggle-Ltx-Token"),
     typeof req.body?.token === "string" ? req.body.token : undefined,
     typeof req.body?.worker_token === "string" ? req.body.worker_token : undefined,
-  ];
-  return candidates.find((value) => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((value) => value.trim());
 }
 
-function workerTokenMatches(candidate: string): boolean {
-  if (!candidate) return false;
+function workerTokenMatches(candidates: string[]): boolean {
   const expectedTokens = [
     process.env.WORKER_TOKEN,
     process.env.ELLA_KAGGLE_WORKER_TOKEN,
     process.env.KAGGLE_LTX_WORKER_TOKEN,
   ].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
 
-  const supplied = Buffer.from(candidate);
-  return expectedTokens.some((expected) => {
-    const configured = Buffer.from(expected);
-    return configured.length === supplied.length && timingSafeEqual(configured, supplied);
+  return candidates.some((candidate) => {
+    const supplied = Buffer.from(candidate);
+    return expectedTokens.some((expected) => {
+      const configured = Buffer.from(expected);
+      return configured.length === supplied.length && timingSafeEqual(configured, supplied);
+    });
   });
 }
 
@@ -55,8 +56,7 @@ function normalizedWorkerUrl(value: unknown): string | null {
 }
 
 router.post("/register", (req: Request, res: Response): void => {
-  const token = suppliedWorkerToken(req);
-  if (!workerTokenMatches(token)) {
+  if (!workerTokenMatches(suppliedWorkerTokens(req))) {
     res.status(401).json({ error: "Invalid worker token." });
     return;
   }
