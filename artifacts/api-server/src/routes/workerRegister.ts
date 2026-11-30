@@ -16,7 +16,7 @@ let registeredWorker: WorkerStatus | null = null;
 
 function suppliedWorkerTokens(req: Request): string[] {
   const authorization = req.header("Authorization") ?? "";
-  const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   return [
     bearer,
     req.header("X-Worker-Token"),
@@ -49,7 +49,7 @@ function normalizedWorkerUrl(value: unknown): string | null {
   try {
     const url = new URL(value.trim());
     if (url.protocol !== "https:" || url.username || url.password) return null;
-    return url.toString().replace(/\\/$/, "");
+    return url.toString().replace(/\/$/, "");
   } catch {
     return null;
   }
