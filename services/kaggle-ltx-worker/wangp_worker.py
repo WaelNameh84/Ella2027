@@ -108,16 +108,19 @@ def _make_settings(session, task: dict[str, Any], output_dir: Path) -> dict[str,
 
     settings = dict(defaults)
     original_prompt = str(task.get("prompt") or "").strip()
+    # Do not inject generic hand/body motion: it can override the requested story
+    # and cause unrelated hand-only clips. Keep the user's action as the sole action.
     motion_direction = (
-        "Natural real-time motion at a normal-to-brisk pace. Keep characters visibly alive "
-        "with continuous, purposeful movement and clear, fluid body and hand gestures; "
-        "include responsive head and facial movement when appropriate. Actions should feel "
-        "energetic and physically natural, never slow motion, sluggish, frozen, or like a "
-        "static pose. Match movement intensity to the described scene: do not add walking "
-        "or running when the scene does not call for it. Preserve each character's identity, "
-        "face, clothing, and proportions throughout the shot."
+        "Faithfully depict the exact subject and action stated by the user. Keep the "
+        "main character's face and upper body visible in a medium or wide shot, with "
+        "the described location and story-relevant objects visible together. Perform "
+        "only the explicitly requested action, in its stated order. Do not invent "
+        "gestures, waving, pointing, fidgeting, walking, extra people, or extra events. "
+        "Hands are not the subject unless the user explicitly says they are. Never "
+        "replace the character or story with an isolated hand or object close-up. "
+        "Preserve the character's identity, age, face, clothing, and proportions."
     )
-    enhanced_prompt = f"{original_prompt}\\n\\nMotion direction: {motion_direction}" if original_prompt else ""
+    enhanced_prompt = f"{original_prompt}\n\nVisual direction: {motion_direction}" if original_prompt else ""
     settings.update({
         "model_type": MODEL_TYPE,
         "prompt": enhanced_prompt,
