@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { registerEllaKaggleUrl } from "../lib/ellaKaggleStudio";
 
 const router = Router();
 
@@ -64,6 +65,14 @@ router.post("/register", (req: Request, res: Response): void => {
   const workerUrl = normalizedWorkerUrl(req.body?.worker_url ?? req.body?.url);
   if (!workerUrl) {
     res.status(400).json({ error: "A valid HTTPS worker_url or url is required." });
+    return;
+  }
+
+  // Register the same URL used by the provider test and generation adapter.
+  // Without this bridge, worker registration succeeds but the Studio key stays unavailable.
+  const providerConnected = suppliedWorkerTokens(req).some((token) => registerEllaKaggleUrl(workerUrl, token));
+  if (!providerConnected) {
+    res.status(401).json({ error: "Worker token could not activate the Ella Kaggle provider." });
     return;
   }
 
