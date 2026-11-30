@@ -267,9 +267,17 @@ async function callMediaProvider<T>(
       const cooldownUntil = ["rate_limited", "quota_limited"].includes(classification.status)
         ? new Date(Date.now() + Math.max(60, settings?.retryDelaySeconds ?? 60) * 1000)
         : null;
+      // A completed Gradio generation can still fail while downloading or
+      // saving its output. That is a job/result failure, not proof that the
+      // shared worker credential became invalid. Keep this provider key valid
+      // so the user is not forced into a retest/retry loop after every clip.
+      const preserveEllaCredential = row.provider === "ella-kaggle-studio"
+        && classification.status === "unavailable";
       await db.update(providerKeysTable).set({
-        status: classification.status,
-        testMessage: classification.message,
+        ...(!preserveEllaCredential ? { status: classification.status } : {}),
+        testMessage: preserveEllaCredential
+          ? `Credential remains valid; generation/result step failed: ${classification.message}`
+          : classification.message,
         cooldownUntil,
       }).where(eq(providerKeysTable.id, row.id));
       const canRotate = classification.status === "invalid"
