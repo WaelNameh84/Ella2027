@@ -43,3 +43,10 @@ python training/ella_model_scorecard.py candidates.json --output results.json
 ```
 
 لا تعتبر نتيجة الأداة وحدها اعتماداً إنتاجياً؛ يلزم تدقيق بشري واختبارات تكامل.
+
+## تدقيق ملفات الفيديو قبل تجهيز الحزم
+شغّل تدقيق الوسائط قبل تقسيم البيانات؛ يتحقق من وجود video stream وصحة المدة والأبعاد وFPS، ويحسب SHA-256 ويكشف الملفات المتطابقة:
+```bash
+python training/ella_media_audit.py --manifest ella_training_manifest.jsonl --output ella_media_audit.json
+```
+إذا غاب ffprobe أو كان الملف غير صالح أو مكرراً، يفشل التدقيق ولا ينبغي إدخال ذلك الصف في التدريب. دفتر Kaggle يشغّل هذا التدقيق قبل إنشاء حزم character/motion/cinematic. هذه الأداة لا تصلح الملفات ولا ترفعها ولا تغيّرها.
