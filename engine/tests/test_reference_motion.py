@@ -7,7 +7,7 @@ from ella_motion_plan import MotionPlan, build_motion_spec, motion_prompt
 class ReferenceMotionTests(unittest.TestCase):
  def test_register_and_validate_reference(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); source=root/"portrait.png"; source.write_bytes(b"test-image-bytes")
+   root=Path(d); source=root/"portrait.png"; source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n"+b"0"*32)
    reg=ReferenceRegistry(root/"project")
    entry=reg.register("hero",source,role="front",approved=True,reviewer="human")
    self.assertTrue(entry["approved"])
@@ -15,13 +15,13 @@ class ReferenceMotionTests(unittest.TestCase):
    self.assertEqual(len(reg.approved_manifest(["hero"])["hero"]),1)
  def test_tampered_reference_is_detected(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); source=root/"portrait.jpg"; source.write_bytes(b"original")
+   root=Path(d); source=root/"portrait.jpg"; source.write_bytes(b"\\xff\\xd8\\xff"+b"0"*32)
    reg=ReferenceRegistry(root/"project"); entry=reg.register("hero",source)
    stored=root/"project"/entry["path"]; stored.write_bytes(b"tampered")
    self.assertTrue(any("hash_mismatch" in e for e in reg.validate()))
  def test_unapproved_reference_not_in_manifest(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); source=root/"portrait.webp"; source.write_bytes(b"img")
+   root=Path(d); source=root/"portrait.webp"; source.write_bytes(b"RIFF"+b"0000"+b"WEBP"+b"0"*32)
    reg=ReferenceRegistry(root/"project"); reg.register("hero",source,approved=False)
    self.assertEqual(reg.approved_manifest(["hero"])["hero"],[])
  def test_motion_plan_creates_structured_constraints(self):
@@ -42,7 +42,7 @@ from test_offline_pipeline import SAMPLE
 class ReferencePipelineIntegrationTests(unittest.TestCase):
  def test_prepare_project_exports_approved_references(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); image=root/"hero.png"; image.write_bytes(b"ref")
+   root=Path(d); image=root/"hero.png"; image.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n"+b"0"*32)
    registry=ReferenceRegistry(root/"project")
    registry.register("hero",image,role="front",approved=True,reviewer="reviewer")
    manifest=prepare_project(story_from_dict(SAMPLE),root/"output",registry)
@@ -55,7 +55,7 @@ class ReferencePipelineIntegrationTests(unittest.TestCase):
    capabilities=BackendCapabilities("mock",True,supports_character_reference=False)
    def generate_shot(self,spec,path): raise AssertionError("must fail before backend call")
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); image=root/"hero.jpg"; image.write_bytes(b"ref")
+   root=Path(d); image=root/"hero.jpg"; image.write_bytes(b"\\xff\\xd8\\xff"+b"0"*32)
    registry=ReferenceRegistry(root/"project")
    registry.register("hero",image,approved=True,reviewer="reviewer")
    with self.assertRaisesRegex(ValueError,"does not declare reference-conditioning"):
