@@ -39,4 +39,27 @@ class JobManagerTests(unittest.TestCase):
    with self.assertRaises(RuntimeError): m.run_shot("a",Path(d)/"a.mp4",gen)
    self.assertEqual(len(calls),2); self.assertEqual(m.summary()["failed"],1)
 
+ def test_failed_job_can_be_resumed_in_later_invocation(self):
+  with tempfile.TemporaryDirectory() as d:
+   calls=[]
+   def fail(p): calls.append("fail"); raise RuntimeError("offline")
+   m=ShotJobManager(d,max_attempts=1,sleep=lambda _:None)
+   with self.assertRaises(RuntimeError): m.run_shot("a",Path(d)/"a.mp4",fail)
+   def recover(p): calls.append("recover"); p.write_bytes(b"recovered"); return p
+   n=ShotJobManager(d,max_attempts=1,sleep=lambda _:None)
+   n.run_shot("a",Path(d)/"a.mp4",recover)
+   self.assertEqual(calls,["fail","recover"])
+   self.assertEqual(n.state["shots"]["a"]["attempts"],2)
+ def test_failed_attempt_does_not_leave_partial_target(self):
+  with tempfile.TemporaryDirectory() as d:
+   target=Path(d)/"a.mp4"; m=ShotJobManager(d,max_attempts=1,sleep=lambda _:None)
+   def partial(p): p.write_bytes(b"partial"); raise RuntimeError("interrupted")
+   with self.assertRaises(RuntimeError): m.run_shot("a",target,partial)
+   self.assertFalse(target.exists())
+   self.assertFalse(list(Path(d).glob("*.attempt-*.mp4")))
+ def test_unsafe_shot_id_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   m=ShotJobManager(d)
+   with self.assertRaises(ValueError): m.run_shot("../escape",Path(d)/"x.mp4",lambda p:p)
+
 if __name__=="__main__": unittest.main()
