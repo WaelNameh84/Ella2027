@@ -62,4 +62,14 @@ class JobManagerTests(unittest.TestCase):
    m=ShotJobManager(d)
    with self.assertRaises(ValueError): m.run_shot("../escape",Path(d)/"x.mp4",lambda p:p)
 
+ def test_backend_cannot_reuse_stale_existing_output(self):
+  import os
+  with tempfile.TemporaryDirectory() as d:
+   target=Path(d)/"a.mp4"; target.write_bytes(b"old")
+   os.utime(target,ns=(1,1))
+   m=ShotJobManager(d,max_attempts=1,sleep=lambda _:None)
+   with self.assertRaises(RuntimeError):
+    m.run_shot("a",target,lambda p:target)
+   self.assertEqual(m.summary()["failed"],1)
+
 if __name__=="__main__": unittest.main()
