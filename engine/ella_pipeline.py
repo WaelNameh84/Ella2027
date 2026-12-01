@@ -34,7 +34,8 @@ def prepare_project(story: Story, output_dir: str|Path) -> dict[str,Any]:
 
 def render_project(story: Story, backend: VideoBackend, output_dir: str|Path) -> list[str]:
     """Calls an explicitly supplied backend; no fake generation or hidden provider choice."""
-    root=Path(output_dir); specs=apply_continuity(story); outputs=[]
+    root=Path(output_dir); (root/"shots").mkdir(parents=True,exist_ok=True)
+    specs=apply_continuity(story); outputs=[]
     for spec in specs:
         target=root/"shots"/f"{spec['shot_id']}.mp4"
         result=Path(backend.generate_shot(spec,target))
