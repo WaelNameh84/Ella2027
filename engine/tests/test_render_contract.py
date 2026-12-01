@@ -1,0 +1,37 @@
+import sys, tempfile, unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from ella_story_schema import story_from_dict
+from ella_pipeline import render_project
+from test_offline_pipeline import SAMPLE
+
+class FakeBackend:
+    def __init__(self): self.calls=[]
+    def generate_shot(self,spec,output_path):
+        self.calls.append(spec["shot_id"])
+        output_path.parent.mkdir(parents=True,exist_ok=True)
+        output_path.write_bytes(b"fake-video-artifact-for-orchestration-test")
+        return output_path
+
+class RenderContractTests(unittest.TestCase):
+    def test_backend_called_once_per_shot_in_order(self):
+        story=story_from_dict(SAMPLE); backend=FakeBackend()
+        with tempfile.TemporaryDirectory() as d:
+            outputs=render_project(story,backend,d)
+            self.assertEqual(backend.calls,["shot_001","shot_002"])
+            self.assertEqual(len(outputs),2)
+            self.assertTrue(all(Path(p).stat().st_size>0 for p in outputs))
+    def test_backend_empty_artifact_is_rejected(self):
+        class Broken:
+            def generate_shot(self,spec,path):
+                path.parent.mkdir(parents=True,exist_ok=True); path.write_bytes(b""); return path
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RuntimeError): render_project(story_from_dict(SAMPLE),Broken(),d)
+    def test_path_traversal_shot_id_rejected(self):
+        bad={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"shot_id":"../escape"}]}
+        with self.assertRaises(ValueError): story_from_dict(bad)
+    def test_non_finite_duration_rejected(self):
+        bad={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"duration_seconds":float("nan")}]}
+        with self.assertRaises(ValueError): story_from_dict(bad)
+
+if __name__=="__main__": unittest.main()
