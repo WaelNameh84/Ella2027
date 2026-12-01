@@ -50,3 +50,13 @@ python training/ella_model_scorecard.py candidates.json --output results.json
 python training/ella_media_audit.py --manifest ella_training_manifest.jsonl --output ella_media_audit.json
 ```
 إذا غاب ffprobe أو كان الملف غير صالح أو مكرراً، يفشل التدقيق ولا ينبغي إدخال ذلك الصف في التدريب. دفتر Kaggle يشغّل هذا التدقيق قبل إنشاء حزم character/motion/cinematic. هذه الأداة لا تصلح الملفات ولا ترفعها ولا تغيّرها.
+
+
+## بوابة جاهزية بيانات التدريب
+بعد إنشاء حزم character/motion/cinematic، شغّل:
+```bash
+python training/ella_training_preflight.py --pack-dir ella_training_pack --media-audit ella_media_audit.json --output ella_training_preflight.json
+```
+تتحقق البوابة من اكتمال train/validation/test، والحد الأدنى للمجموعات التسلسلية المستقلة، وعدم تسرب المجموعة نفسها بين الأقسام، وموافقة التدريب والمراجعة البشرية، ونجاح تدقيق ملفات الوسائط. الحدود الافتراضية 10 مجموعات تدريب و3 تحقق و3 اختبار؛ يمكن تعديلها عبر معاملات CLI عند الحاجة. هذه بوابة جودة بيانات وليست تصريحاً بتدريب الأوزان.
+
+اقرأ أيضاً `training/ELLA_DATASET_BLUEPRINT_AR.md` و`training/ELLA_FIRST_RUN_RUNBOOK_AR.md` قبل أول جلسة GPU.
