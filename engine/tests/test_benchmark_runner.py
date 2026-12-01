@@ -37,5 +37,16 @@ class BenchmarkRunnerTests(unittest.TestCase):
    with self.assertRaises(FileExistsError):
     run_cases(FakeBackend(),[{"case_id":"x","english_prompt":"A test","duration_seconds":1}],
               out,"fake","rev",out/"b.jsonl")
+ def test_runner_records_verified_successful_case(self):
+  with tempfile.TemporaryDirectory() as d:
+   out=Path(d); ledger=out/"bench.jsonl"
+   media={"duration_seconds":1.0,"width":640,"height":360,"fps":24.0,"codec":"h264","size_bytes":18}
+   with patch("ella_benchmark_runner.probe_video",return_value=media), patch("ella_benchmark_runner.gpu_snapshot",return_value={"cuda_available":False,"gpu_name":None,"peak_vram_mb":None}):
+    result=run_cases(FakeBackend(),[{"case_id":"x","english_prompt":"A test","duration_seconds":1}],
+                     out/"videos","fake","revision-123",ledger)
+   self.assertEqual(result[0]["status"],"recorded")
+   record=json.loads(ledger.read_text())
+   self.assertEqual(record["backend_id"],"fake")
+   self.assertTrue(record["valid_video"])
 
 if __name__=="__main__": unittest.main()
