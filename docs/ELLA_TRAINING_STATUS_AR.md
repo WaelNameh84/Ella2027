@@ -167,3 +167,14 @@ python training/ella_model_gate.py --candidate cogvideox-2b --evidence evidence.
 - اختبار API/worker الكامل يعمل في Workflow منفصل؛ نجاح فحوصات هذا المختبر لا يغيّر التطبيق الحالي أو يثبت تكاملاً إنتاجياً.
 
 **الحد الفاصل لا يتغير:** لا checkpoint أساس، ولا LoRA مدرّبة، ولا فيديو مولّد على GPU، ولا قياس أداء T4 حتى الآن. الخطوة التالية بعد نجاح CI الأخير هي فحص موارد Kaggle ثم اختيار checkpoint محدد بعد تقدير الحجم والترخيص؛ لا تنزيل تلقائي ولا تدريب قبل هذه الموافقات.
+
+
+## تحديث إضافي — 1 ديسمبر 2026 (تجهيز اختيار النموذج والتصدير)
+
+- أضيفت `training/ella_model_candidate_gate.py` مع اختبارات عتاد/معمارية؛ لا ينزّل أوزاناً ولا يبدأ تدريباً.
+- أضيفت مراجعة `docs/ELLA_VIDEO_MODEL_SELECTION_AR.md`: LTX-Video legacy 2B عبر finetrainers هو المرشح الأول للبحث، لكن مسار FP8 منخفض الذاكرة غير مثبت على T4 CC 7.5. إعداد Lightricks الرسمي low-VRAM يذكر 24GB، ويستخدم BF16 وFP8-Quanto؛ لذلك لا يعتمد على T4.
+- مثال finetrainers v0.2.0 الذي تمت مراجعته يستخدم إعداد تشغيل متعدد البطاقات (بطاقتان)، ولا يثبت تشغيل تدريب على T4 واحدة.
+- أضيف `training/ella_ltx_metadata_export.py` لتصدير بيانات profile بعد اجتياز بوابة البيانات إلى صيغة metadata `caption` و`media_path` الخاصة بـLTX-Video-Trainer. يتطلب `caption_en` صريحاً ولا ينسخ ملفات الفيديو.
+- دفتر Kaggle أصبح 21 خلية ويتضمن بوابة اختيار النموذج وتصدير metadata الاختياري، دون تنزيل أوزان أو تشغيل تدريب.
+- CI offline run على commit `90c1af0cbe321b2a74a9cb87797069664679e3c2` نجح: engine tests، training tests، dataset preflight، model candidate gate، LTX metadata exporter، وNotebook JSON/AST.
+- لم يتم تنزيل checkpoint، أو تدريب LoRA، أو تشغيل inference على T4. لا يوجد اعتماد نهائي للموديل أو سرعة/جودة مثبتة.
