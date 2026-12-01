@@ -17,7 +17,7 @@ def build_dialogue_timeline(story: Story) -> list[dict[str,Any]]:
             window=shot.duration_seconds/len(lines)
             for i,line in enumerate(lines):
                 start=cursor+i*window; end=cursor+(i+1)*window
-                rows.append({"shot_id":shot.shot_id,"character_id":line.character_id,
+                rows.append({"shot_id":shot.shot_id,"utterance_index":i,"character_id":line.character_id,
                              "text":line.text,"language":line.language,"emotion":line.emotion,
                              "start_seconds":round(start,3),"end_seconds":round(end,3),
                              "timing_status":"estimated_until_tts_alignment"})
@@ -36,3 +36,37 @@ def validate_audio_assets(timeline: list[dict[str,Any]], audio_by_shot: dict[str
         path=audio_by_shot.get(row["shot_id"])
         if not path: errors.append(f"missing_audio_for_shot:{row['shot_id']}")
     return errors
+
+
+def align_dialogue_timeline_to_audio(timeline: list[dict[str,Any]],
+                                     audio_by_utterance: dict[str,str],
+                                     duration_probe=None) -> list[dict[str,Any]]:
+    """Replace estimated equal windows with measured per-utterance audio durations.
+
+    Keys are '<shot_id>:<utterance_index>'. duration_probe(path) must return seconds;
+    callers may inject ffprobe or a deterministic test double.
+    """
+    if duration_probe is None:
+        def duration_probe(path):
+            import json, shutil, subprocess
+            ffprobe=shutil.which("ffprobe")
+            if not ffprobe: raise RuntimeError("ffprobe is required for measured audio alignment")
+            result=subprocess.run([ffprobe,"-v","error","-show_entries","format=duration",
+                "-of","default=noprint_wrappers=1:nokey=1",str(path)],
+                capture_output=True,text=True,check=True)
+            return float(result.stdout.strip())
+    aligned=[]; cursor_by_shot={}
+    for row in timeline:
+        key=f"{row['shot_id']}:{row.get('utterance_index',0)}"
+        path=audio_by_utterance.get(key)
+        if not path: raise ValueError(f"missing_audio_for_utterance:{key}")
+        duration=float(duration_probe(path))
+        if not duration>0 or not __import__("math").isfinite(duration):
+            raise ValueError(f"invalid_audio_duration:{key}")
+        start=cursor_by_shot.get(row["shot_id"],float(row["start_seconds"]))
+        end=start+duration
+        aligned.append({**row,"audio_path":str(path),"start_seconds":round(start,3),
+            "end_seconds":round(end,3),"audio_duration_seconds":round(duration,3),
+            "timing_status":"measured_from_tts_audio"})
+        cursor_by_shot[row["shot_id"]]=end
+    return aligned
