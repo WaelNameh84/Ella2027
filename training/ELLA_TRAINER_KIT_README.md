@@ -48,3 +48,9 @@ python -m unittest discover -s tests -v
 ```
 
 See `docs/ELLA_TRAINING_STATUS_AR.md` for the exact boundary between implemented code and work still requiring a selected model backend and Kaggle validation.
+
+## Candidate constraints reviewed on 2026-12-01
+
+CogVideoX-2B is not an approved training base for the Kaggle T4 path. Official Diffusers documentation reports about 47GB VRAM for LoRA training at batch size 1. Its inference route is a separate question: official material lists low-memory Diffusers modes, but the newer TorchAO quantization path targets Ampere+ while Tesla T4 is Turing (CC 7.5), and the upstream tests are not a T4 benchmark. The model card also describes 6-second, 8-FPS, 720×480 output and English-only prompting. No weight download is authorized by this note.
+
+The current training packs are dataset preparation and trainer specifications, not three trained neural networks. The three specialist adapters still require a model-specific training backend and a compatible accelerator. The 36 CPU tests passing validate the software contracts only; they do not validate model quality or GPU inference.
