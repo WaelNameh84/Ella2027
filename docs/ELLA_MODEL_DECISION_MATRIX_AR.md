@@ -114,3 +114,22 @@
 - Official technical report: https://vimoo.ai/research
 
 تنبيه: لا نخلط بين عبارة Lite وبين أنه خفيف تلقائياً على T4؛ رقم 9.5B واحتياج 16GB المنشوران يجعلان الاختبار المسبق إلزامياً.
+
+
+## مراجعة متطلبات التشغيل — CogVideoX-2B (1 ديسمبر 2026)
+
+تم تدقيق بطاقة الوزن ووثائق Diffusers الرسمية لتحديد ما إذا كان مرشحاً واقعياً لمرحلة اختبار T4:
+
+- بطاقة CogVideoX-2B تعرض دقة 720×480 و8 FPS ومدة 6 ثوانٍ، وتذكر أن إدخال النص المدعوم إنجليزي؛ لذلك لا يحقق وحده مطلب الحوار العربي أو الصوت أو lip-sync.
+- في مسار Diffusers، جدول الوثائق يذكر نحو 12.5GB VRAM لـFP16 و7.8GB لـINT8؛ أما بطاقة المستودع الأحدث فتذكر أرقاماً دنيا أقل في بعض أوضاع التحسين، وتؤكد أن قياسها لم يُختبر على عتاد غير A100/H100.
+- توضح الوثائق أن quantization عبر TorchAO/Optimum-Quanto يستهدف Ampere وما بعده؛ بطاقة Tesla T4 مبنية على Turing (Compute Capability 7.5)، لذلك لا نفترض توافق مسار quantization الحديث معها.
+- تدريب LoRA الرسمي يذكر نحو 47GB VRAM لكل GPU عند batch=1؛ لا يمكن تشغيل هذا التدريب على T4 15GB وفق المسار الرسمي.
+- لذلك القرار ليس اعتماد CogVideoX-2B كمحرك Ella ولا تشغيل تنزيله الآن. يُحتفظ به كمرشح اختبار inference محدود فقط إذا أثبت فحص الجلسة توافق FP16/الذاكرة ومساحة القرص والوقت، مع قبول حدوده في FPS واللغة والصوت.
+- لا نخلط بين إمكانية تشغيل inference وبين إمكانية تدريب LoRA؛ هذان مساران بمتطلبات ذاكرة مختلفة جذرياً.
+
+مصادر أولية:
+- Model card: https://huggingface.co/zai-org/CogVideoX-2b
+- Diffusers training and memory documentation: https://huggingface.co/docs/diffusers/training/cogvideox
+- Diffusers pipeline documentation: https://huggingface.co/docs/diffusers/main/api/pipelines/cogvideox
+
+**قرار الموارد:** لا تنزيل تلقائي ولا تدريب على T4. يجب أولاً تنفيذ preflight في جلسة Kaggle الفعلية ثم حساب كل الملفات المطلوبة، وبعدها يمكن إصدار قرار تنزيل واحد فقط.
