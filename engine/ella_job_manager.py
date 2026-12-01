@@ -56,7 +56,7 @@ class ShotJobManager:
         while attempts_this_run < self.max_attempts:
             attempts_this_run+=1; job["attempts"]=int(job.get("attempts",0))+1
             attempt_path=target.with_name(f"{target.stem}.attempt-{job['attempts']}{target.suffix}")
-            attempt_started_ns=time.time_ns()\n            job.update(status="running",started_at=time.time(),error=None,last_attempt_path=str(attempt_path))
+            attempt_started_ns=time.time_ns(); job.update(status="running",started_at=time.time(),error=None,last_attempt_path=str(attempt_path))
             self._save()
             try:
                 target.parent.mkdir(parents=True,exist_ok=True)
@@ -65,6 +65,8 @@ class ShotJobManager:
                 artifact=Path(result if result is not None else attempt_path)
                 if not artifact.is_file() or artifact.stat().st_size==0:
                     raise RuntimeError("Backend produced no non-empty artifact")
+                if artifact.stat().st_mtime_ns < attempt_started_ns:
+                    raise RuntimeError("Backend returned a stale artifact from before this attempt")
                 digest=self._digest(artifact); size=artifact.stat().st_size
                 target.parent.mkdir(parents=True,exist_ok=True)
                 if artifact.resolve()!=target.resolve(): os.replace(artifact,target)
