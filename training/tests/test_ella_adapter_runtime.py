@@ -36,8 +36,11 @@ class RuntimeTests(unittest.TestCase):
                 (Path(path)/"adapter.json").write_text("{}")
             def load_adapter(self,path,adapter_name): self.loaded=(path,adapter_name)
         model=Adapter()
-        param=torch.nn.Parameter(torch.tensor(1.0))
-        optimizer=torch.optim.SGD([param],lr=0.1)
+        class Optimizer:
+            def __init__(self): self.state = {"momentum": 0.25}
+            def state_dict(self): return dict(self.state)
+            def load_state_dict(self, state): self.state = dict(state)
+        optimizer=Optimizer()
         cfg=rt.RuntimeConfig(base_model_id="test",output_dir=tempfile.mkdtemp(),adapter_name="ella_test")
         class Sampler:
             def __init__(self): self.position = 13
