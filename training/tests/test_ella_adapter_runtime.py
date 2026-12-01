@@ -50,8 +50,10 @@ class RuntimeTests(unittest.TestCase):
         with patch.dict("sys.modules", {"torch": fake_torch}):
             saved=rt.save_checkpoint(model,optimizer,7,cfg,cfg.output_dir,sampler=sampler)
             self.assertTrue((saved/"trainer_state.pt").is_file())
+            optimizer.state = {}
             restored=Sampler(); restored.position=0
             self.assertEqual(rt.load_checkpoint(model,optimizer,cfg.output_dir,sampler=restored,config=cfg),7)
+            self.assertEqual(optimizer.state,{"momentum":0.25})
             self.assertEqual(restored.position,13)
             self.assertEqual(model.loaded[1],"ella_test")
             wrong=rt.RuntimeConfig(base_model_id="different",output_dir=cfg.output_dir,adapter_name="ella_test")
