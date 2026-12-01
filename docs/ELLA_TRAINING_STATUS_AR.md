@@ -98,3 +98,12 @@ python training/ella_model_gate.py --candidate cogvideox-2b --evidence evidence.
 - أضيفت مراجعة رسمية لمتطلبات CogVideoX-2B: inference ليس training؛ مسار LoRA الرسمي يحتاج ذاكرة أكبر بكثير من T4، وخصائص النموذج لا تحقق وحدها الصوت/العربية/المزامنة المطلوبة.
 - **آخر تشغيل ناجح لاختبارات CPU: 45 اختباراً ناجحاً** على commit 8c6b0edb (GitHub Actions run 46707770442).
 - هذا نجاح اختبارات الكود والعقود فقط. لا توجد حتى الآن أوزان Ella مدربة أو backend فيديو فعلي معتمد أو benchmark على Kaggle/T4.
+
+
+## Backend inference محلي تجريبي (1 ديسمبر 2026)
+- أضيف adapter اختباري محلي لـCogVideoX-2B تحت engine/backends/cogvideox2b_local.py.
+- لا يقوم adapter بتنزيل الأوزان: يرفض العمل ما لم يوجد checkpoint Diffusers محلي كامل، ويستخدم local_files_only=True.
+- حدود القدرات معلنة: T2V فقط، prompt إنجليزي صريح، 720×480، 8 FPS، حتى 6 ثوانٍ؛ لا صوت أصلي ولا Lip Sync ولا character-reference conditioning.
+- أضيفت اختبارات لبوابات الأمان والقدرات دون استيراد Diffusers أو تنزيل أوزان.
+- تشغيل اختبارات CPU على commit 44f887b6: **49 اختباراً ناجحاً**.
+- هذا لا يعني أن CogVideoX شُغّل على T4؛ لم يتم تحميل checkpoint أو توليد فيديو أو قياس الزمن/VRAM. لا يزال مرشحاً تجريبياً غير معتمد، وتدريب LoRA عليه غير ممكن وفق متطلبات الذاكرة الرسمية على T4.
