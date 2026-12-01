@@ -124,3 +124,8 @@ python training/ella_model_gate.py --candidate cogvideox-2b --evidence evidence.
 - يمرره continuity layer إلى shot spec؛ يمكن لطبقة Story Director أو المراجع البشري وضع ترجمة إنجليزية دقيقة دون تغيير النص العربي الأصلي أو الحوار.
 - هذا لا ينفذ ترجمة آلية ولا يغيّر لغة الحوار؛ Backend CogVideoX التجريبي يرفض اللقطة إذا لم يتوفر english_prompt صريح.
 - آخر تشغيل ناجح: **52 اختباراً** ونجاح فحص JSON/compile لخلايا دفتر Kaggle (13 خلية) على commit 966399c8، GitHub Actions run 46708710743.
+
+
+## قفل أمان دفتر Kaggle في CI (1 ديسمبر 2026)
+- CI لا يكتفي بفحص JSON وPython syntax؛ يتحقق أيضاً من بقاء MODEL_DOWNLOAD_ENABLED وRUN_LORA_TRAINING على False ومن عدم وجود استدعاءات تنزيل أوزان مباشرة في الدفتر.
+- آخر تشغيل ناجح على commit 6d9c9666: 52 اختبار Python ناجحاً، و13 خلية Kaggle اجتازت JSON/AST وفحوصات قفل التنزيل والتدريب (run 46708833161).
