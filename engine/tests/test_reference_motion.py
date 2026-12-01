@@ -7,7 +7,7 @@ from ella_motion_plan import MotionPlan, build_motion_spec, motion_prompt
 class ReferenceMotionTests(unittest.TestCase):
  def test_register_and_validate_reference(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); source=root/"portrait.png"; source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n"+b"0"*32)
+   root=Path(d); source=root/"portrait.png"; source.write_bytes(bytes.fromhex("89504e470d0a1a0a")+b"0"*32)
    reg=ReferenceRegistry(root/"project")
    entry=reg.register("hero",source,role="front",approved=True,reviewer="human")
    self.assertTrue(entry["approved"])
@@ -15,7 +15,7 @@ class ReferenceMotionTests(unittest.TestCase):
    self.assertEqual(len(reg.approved_manifest(["hero"])["hero"]),1)
  def test_tampered_reference_is_detected(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); source=root/"portrait.jpg"; source.write_bytes(b"\\xff\\xd8\\xff"+b"0"*32)
+   root=Path(d); source=root/"portrait.jpg"; source.write_bytes(bytes.fromhex("ffd8ff")+b"0"*32)
    reg=ReferenceRegistry(root/"project"); entry=reg.register("hero",source)
    stored=root/"project"/entry["path"]; stored.write_bytes(b"tampered")
    self.assertTrue(any("hash_mismatch" in e for e in reg.validate()))
