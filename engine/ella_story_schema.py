@@ -3,7 +3,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, asdict
 from typing import Any
-import json
+import json, math, re
+
+_SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 
 @dataclass
 class Character:
@@ -43,27 +45,36 @@ class Story:
 
     def validate(self) -> None:
         errors=[]
-        if not self.title.strip(): errors.append("title is required")
-        if not self.shots: errors.append("at least one shot is required")
+        if not isinstance(self.title,str) or not self.title.strip(): errors.append("title is required")
+        if not isinstance(self.shots,list) or not self.shots: errors.append("at least one shot is required")
         ids=[c.character_id for c in self.characters]
         if len(ids)!=len(set(ids)): errors.append("duplicate character_id")
+        for c in self.characters:
+            if not _SAFE_ID.fullmatch(c.character_id or ""): errors.append(f"unsafe character_id: {c.character_id!r}")
+            if not c.name.strip(): errors.append(f"{c.character_id}: character name is required")
+            if not c.visual_description.strip(): errors.append(f"{c.character_id}: visual_description is required")
         known=set(ids); shot_ids=set()
         for s in self.shots:
+            if not _SAFE_ID.fullmatch(s.shot_id or ""): errors.append(f"unsafe shot_id: {s.shot_id!r}")
+            if not _SAFE_ID.fullmatch(s.scene_id or ""): errors.append(f"{s.shot_id}: unsafe scene_id")
             if s.shot_id in shot_ids: errors.append(f"duplicate shot_id: {s.shot_id}")
             shot_ids.add(s.shot_id)
-            if s.duration_seconds<=0: errors.append(f"{s.shot_id}: duration must be positive")
-            if not s.prompt.strip(): errors.append(f"{s.shot_id}: prompt is required")
+            try: duration=float(s.duration_seconds)
+            except (TypeError,ValueError): duration=float("nan")
+            if not math.isfinite(duration) or duration<=0: errors.append(f"{s.shot_id}: duration must be finite and positive")
+            if not isinstance(s.prompt,str) or not s.prompt.strip(): errors.append(f"{s.shot_id}: prompt is required")
             unknown=set(s.character_ids or [])-known
             if unknown: errors.append(f"{s.shot_id}: unknown characters {sorted(unknown)}")
             for d in s.dialogue or []:
                 if d.character_id not in known: errors.append(f"{s.shot_id}: dialogue references unknown character {d.character_id}")
+                if not isinstance(d.text,str) or not d.text.strip(): errors.append(f"{s.shot_id}: dialogue text cannot be empty")
         if self.fps not in (12,15,20,24,25,30,48,50,60): errors.append("unsupported fps")
         if self.aspect_ratio not in ("16:9","9:16","1:1","4:3","21:9"): errors.append("unsupported aspect_ratio")
         if errors: raise ValueError("; ".join(errors))
 
     @property
     def total_duration_seconds(self) -> float:
-        return round(sum(s.duration_seconds for s in self.shots),3)
+        return round(sum(float(s.duration_seconds) for s in self.shots),3)
 
     def to_dict(self) -> dict[str,Any]:
         self.validate()
