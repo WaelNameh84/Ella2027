@@ -21,13 +21,13 @@ class MediaAuditTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"audio.mp4"; p.write_bytes(b"audio")
    with self._mock_probe({"streams":[{"codec_type":"audio"}],"format":{}}):
-    with self.assertRaisesRegex(ValueError,"video_stream_missing"): inspect_video(p)
+    with self.assertRaisesRegex(ValueError,"video_stream_missing"): inspect_video(p, ffprobe='/mock/ffprobe')
  def test_rejects_invalid_fps(self):
   payload={"streams":[{"codec_type":"video","width":640,"height":360,"avg_frame_rate":"0/0","duration":"2"}]}
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"clip.mp4"; p.write_bytes(b"video")
    with self._mock_probe(payload):
-    with self.assertRaisesRegex(ValueError,"invalid_video"): inspect_video(p)
+    with self.assertRaisesRegex(ValueError,"invalid_video"): inspect_video(p, ffprobe='/mock/ffprobe')
  def test_audit_marks_duplicate_content(self):
   payload={"streams":[{"codec_type":"video","width":640,"height":360,"avg_frame_rate":"24/1","duration":"2"}]}
   with tempfile.TemporaryDirectory() as d:
