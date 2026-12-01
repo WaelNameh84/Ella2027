@@ -26,7 +26,7 @@ class OfflinePipelineTests(unittest.TestCase):
   story=story_from_dict(SAMPLE); bible=build_continuity_bible(story)
   self.assertEqual(len(bible["shots"]),2)
   specs=apply_continuity(story)
-  self.assertTrue(all("same recurring character" in s["positive_prompt"] for s in specs))
+  self.assertIn("same recurring character",specs[0]["positive_prompt"])\n  self.assertNotIn("same recurring character",specs[1]["positive_prompt"])
  def test_dialogue_timeline_and_srt(self):
   story=story_from_dict(SAMPLE); timeline=build_dialogue_timeline(story)
   self.assertEqual(timeline[0]["start_seconds"],0)
