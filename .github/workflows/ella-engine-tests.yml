@@ -33,8 +33,16 @@ jobs:
           path = Path("notebooks/ELLA_CINEMATIC_ENGINE_TRAINER_KAGGLE.ipynb")
           notebook = json.loads(path.read_text(encoding="utf-8"))
           assert notebook.get("nbformat") == 4
+          all_source = []
           for index, cell in enumerate(notebook.get("cells", [])):
+              source = "".join(cell.get("source", []))
+              all_source.append(source)
               if cell.get("cell_type") == "code":
-                  ast.parse("".join(cell.get("source", [])), filename=f"{path}:cell-{index}")
-          print(f"Notebook valid: {len(notebook.get('cells', []))} cells")
+                  ast.parse(source, filename=f"{path}:cell-{index}")
+          joined = "\\n".join(all_source)
+          assert "MODEL_DOWNLOAD_ENABLED = False" in joined
+          assert "RUN_LORA_TRAINING = False" in joined
+          assert "snapshot_download" not in joined
+          assert "hf_hub_download" not in joined
+          print(f"Notebook valid and download/training locks verified: {len(notebook.get('cells', []))} cells")
           PY
