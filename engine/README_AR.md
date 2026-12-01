@@ -29,3 +29,18 @@ PYTHONPATH=engine python -m unittest discover -s engine/tests -v
 - أدوات FFmpeg تحتاج تثبيت ffmpeg وffprobe محلياً.
 
 هذه الطبقة لا تتصل بـRender ولا تغيّر إعدادات Ella 2027 الحالية.
+
+
+## إضافات طبقة التوصيل والتقييم
+- `ella_backend_contract.py`: تعريف صريح لقدرات المزود والتحقق من توافق الطلب قبل تشغيله.
+- `ella_benchmark.py`: سجل JSONL لقياسات الأداء الفعلية وبصمة الناتج.
+- `ella_quality_eval.py`: بوابة مراجعة بشرية بستة محاور جودة.
+- `BACKEND_INTEGRATION_AR.md` و`EVALUATION_AR.md`: تعليمات التوصيل والقبول.
+- GitHub Actions workflow في `.github/workflows/ella-engine-tests.yml` لتشغيل اختبارات CPU تلقائياً عند دفع تغييرات الفرع.
+
+## تشغيل كامل الاختبارات
+```bash
+PYTHONPATH=engine python -m unittest discover -s engine/tests -v
+```
+
+تتضمن الاختبارات اختبارات mock لعقد التوليد فقط؛ لا تمثل توليد فيديو حقيقياً ولا تقيس جودة نموذج.
