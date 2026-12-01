@@ -33,3 +33,30 @@ class ReferenceMotionTests(unittest.TestCase):
   with self.assertRaises(ValueError): build_motion_spec(MotionPlan(action="runs",movement_speed="impossible"))
 
 if __name__=="__main__": unittest.main()
+
+from ella_story_schema import story_from_dict
+from ella_pipeline import prepare_project, render_project
+from ella_backend_contract import BackendCapabilities
+from test_offline_pipeline import SAMPLE
+
+class ReferencePipelineIntegrationTests(unittest.TestCase):
+ def test_prepare_project_exports_approved_references(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); image=root/"hero.png"; image.write_bytes(b"ref")
+   registry=ReferenceRegistry(root/"project")
+   registry.register("hero",image,role="front",approved=True,reviewer="reviewer")
+   manifest=prepare_project(story_from_dict(SAMPLE),root/"output",registry)
+   import json
+   specs=json.loads((root/"output"/"shot_specs.json").read_text())
+   self.assertEqual(manifest["reference_count"],1)
+   self.assertTrue(specs[0]["reference_conditioning_required"])
+ def test_render_refuses_backend_without_reference_support(self):
+  class Backend:
+   capabilities=BackendCapabilities("mock",True,supports_character_reference=False)
+   def generate_shot(self,spec,path): raise AssertionError("must fail before backend call")
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); image=root/"hero.jpg"; image.write_bytes(b"ref")
+   registry=ReferenceRegistry(root/"project")
+   registry.register("hero",image,approved=True,reviewer="reviewer")
+   with self.assertRaisesRegex(ValueError,"does not declare reference-conditioning"):
+    render_project(story_from_dict(SAMPLE),Backend(),root/"out",registry)
