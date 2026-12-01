@@ -55,8 +55,7 @@ def align_dialogue_timeline_to_audio(timeline: list[dict[str,Any]],
                 "-of","default=noprint_wrappers=1:nokey=1",str(path)],
                 capture_output=True,text=True,check=True)
             return float(result.stdout.strip())
-    aligned=[]; cursor_by_shot={}
-    for row in timeline:
+    aligned=[]; cursor_by_shot={}; shot_ends={}\n    for row in timeline:\n        shot_ends[row["shot_id"]]=max(shot_ends.get(row["shot_id"],0.0),float(row["end_seconds"]))\n    for row in timeline:
         key=f"{row['shot_id']}:{row.get('utterance_index',0)}"
         path=audio_by_utterance.get(key)
         if not path: raise ValueError(f"missing_audio_for_utterance:{key}")
@@ -64,8 +63,7 @@ def align_dialogue_timeline_to_audio(timeline: list[dict[str,Any]],
         if not duration>0 or not __import__("math").isfinite(duration):
             raise ValueError(f"invalid_audio_duration:{key}")
         start=cursor_by_shot.get(row["shot_id"],float(row["start_seconds"]))
-        end=start+duration
-        aligned.append({**row,"audio_path":str(path),"start_seconds":round(start,3),
+        end=start+duration\n        if end > shot_ends[row["shot_id"]]+0.001:\n            raise ValueError(f"tts_audio_exceeds_shot_duration:{key}")\n        aligned.append({**row,"audio_path":str(path),"start_seconds":round(start,3),
             "end_seconds":round(end,3),"audio_duration_seconds":round(duration,3),
             "timing_status":"measured_from_tts_audio"})
         cursor_by_shot[row["shot_id"]]=end
