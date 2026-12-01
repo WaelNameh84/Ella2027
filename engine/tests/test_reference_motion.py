@@ -1,0 +1,35 @@
+import sys, tempfile, unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from ella_reference_registry import ReferenceRegistry
+from ella_motion_plan import MotionPlan, build_motion_spec, motion_prompt
+
+class ReferenceMotionTests(unittest.TestCase):
+ def test_register_and_validate_reference(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); source=root/"portrait.png"; source.write_bytes(b"test-image-bytes")
+   reg=ReferenceRegistry(root/"project")
+   entry=reg.register("hero",source,role="front",approved=True,reviewer="human")
+   self.assertTrue(entry["approved"])
+   self.assertEqual(reg.validate(),[])
+   self.assertEqual(len(reg.approved_manifest(["hero"])["hero"]),1)
+ def test_tampered_reference_is_detected(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); source=root/"portrait.jpg"; source.write_bytes(b"original")
+   reg=ReferenceRegistry(root/"project"); entry=reg.register("hero",source)
+   stored=root/"project"/entry["path"]; stored.write_bytes(b"tampered")
+   self.assertTrue(any("hash_mismatch" in e for e in reg.validate()))
+ def test_unapproved_reference_not_in_manifest(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); source=root/"portrait.webp"; source.write_bytes(b"img")
+   reg=ReferenceRegistry(root/"project"); reg.register("hero",source,approved=False)
+   self.assertEqual(reg.approved_manifest(["hero"])["hero"],[])
+ def test_motion_plan_creates_structured_constraints(self):
+  plan=MotionPlan(action="walks toward the window",camera_motion="slow dolly in",start_pose="standing",end_pose="stops")
+  spec=build_motion_spec(plan)
+  self.assertIn("avoid face morphing",spec["negative_constraints"])
+  self.assertIn("slow dolly in",motion_prompt(spec))
+ def test_invalid_motion_speed_rejected(self):
+  with self.assertRaises(ValueError): build_motion_spec(MotionPlan(action="runs",movement_speed="impossible"))
+
+if __name__=="__main__": unittest.main()
