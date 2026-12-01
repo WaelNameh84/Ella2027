@@ -64,3 +64,11 @@ python training/ella_training_preflight.py --pack-dir ella_training_pack --media
 
 ## LTX metadata export (no media copies)
 After a profile passes `ella_training_preflight.py`, export LTX-Video-Trainer metadata with `training/ella_ltx_metadata_export.py`. It requires an explicit `caption_en` field, emits train/validation/test JSON metadata, and does not copy videos or start preprocessing/training. See `training/ELLA_LTX_METADATA_EXPORT_AR.md`.
+
+## فحص عمليات الدقة على T4 دون تنزيل أوزان
+
+بعد فحص موارد الجلسة، يمكن تشغيل `training/ella_t4_precision_probe.py`:
+```bash
+python training/ella_t4_precision_probe.py --output ella_t4_precision_probe.json
+```
+يختبر FP16 matmul/backward، ثم تخزين/استرجاع FP8 يتبعه حساب FP16/backward. هذا لا يختبر native FP8 matmul ولا يثبت أن Fake FP8 في إصدار finetrainers المحدد يعمل مع LTX. لا تفتح بوابة تنزيل الأوزان أو التدريب بناءً على هذه النتيجة وحدها؛ يجب اختبار كود التنفيذ الفعلي والإصدار المثبت، ثم اختبار forward/backward لوحدة LTX كاملة مع قياس الذاكرة.
