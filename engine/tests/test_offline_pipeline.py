@@ -40,4 +40,17 @@ class OfflinePipelineTests(unittest.TestCase):
    self.assertEqual(result["status"],"prepared_waiting_for_video_backend")
    for name in result["artifacts"]: self.assertTrue((Path(d)/name).is_file())
 
+ def test_dialogue_timing_can_be_aligned_to_real_tts_durations(self):
+  from ella_audio_timeline import align_dialogue_timeline_to_audio
+  story=story_from_dict(SAMPLE); timeline=build_dialogue_timeline(story)
+  aligned=align_dialogue_timeline_to_audio(timeline,{"shot_001:0":"voice.wav"},lambda _:1.75)
+  self.assertEqual(aligned[0]["start_seconds"],0)
+  self.assertEqual(aligned[0]["end_seconds"],1.75)
+  self.assertEqual(aligned[0]["timing_status"],"measured_from_tts_audio")
+ def test_audio_alignment_requires_each_utterance_file(self):
+  from ella_audio_timeline import align_dialogue_timeline_to_audio
+  timeline=build_dialogue_timeline(story_from_dict(SAMPLE))
+  with self.assertRaisesRegex(ValueError,"missing_audio_for_utterance"):
+   align_dialogue_timeline_to_audio(timeline,{},lambda _:1.0)
+
 if __name__=="__main__": unittest.main()
