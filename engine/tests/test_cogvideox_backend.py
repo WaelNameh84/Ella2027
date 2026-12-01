@@ -27,4 +27,10 @@ class CogVideoXBackendTests(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,"up to 6 seconds"):
     backend.generate_shot({"english_prompt":"A cinematic shot","duration_seconds":7},Path(d)/"out.mp4")
 
+ def test_subsecond_duration_rejected_before_inference(self):
+  with tempfile.TemporaryDirectory() as d:
+   backend=CogVideoX2BLocalBackend(d); backend.pipe=object()
+   with self.assertRaisesRegex(ValueError,"from 1 to 6 seconds"):
+    backend.generate_shot({"english_prompt":"A cinematic shot","duration_seconds":0.5},Path(d)/"out.mp4")
+
 if __name__=="__main__": unittest.main()
