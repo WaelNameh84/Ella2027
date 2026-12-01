@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Crash-tolerant per-shot state, checksum validation, resume and bounded retries."""
 from __future__ import annotations
-import hashlib, json, os, time
+import hashlib, json, os, re, time
 from pathlib import Path
 from typing import Callable, Any
+
+_SAFE_ID=re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 
 class ShotJobManager:
     def __init__(self, project_dir: str|Path, max_attempts: int=2,
@@ -22,7 +24,8 @@ class ShotJobManager:
         if data.get("version") != 1 or not isinstance(data.get("shots"),dict):
             raise ValueError("Invalid shot job manifest")
         for job in data["shots"].values():
-            if job.get("status")=="running": job["status"]="pending"; job["recovered_after_interruption"]=True
+            if job.get("status")=="running":
+                job["status"]="pending"; job["recovered_after_interruption"]=True
         return data
 
     def _save(self):
@@ -39,32 +42,45 @@ class ShotJobManager:
 
     def _valid(self, job):
         p=Path(job.get("artifact_path",""))
-        return bool(p.is_file() and p.stat().st_size>0 and self._digest(p)==job.get("sha256"))
+        try: return p.is_file() and p.stat().st_size>0 and self._digest(p)==job.get("sha256")
+        except OSError: return False
 
     def run_shot(self, shot_id: str, target: str|Path, generate: Callable[[Path],Any]):
-        target=Path(target); job=self.state["shots"].setdefault(shot_id,{"status":"pending","attempts":0})
+        if not _SAFE_ID.fullmatch(shot_id or ""): raise ValueError("unsafe shot_id")
+        target=Path(target)
+        job=self.state["shots"].setdefault(shot_id,{"status":"pending","attempts":0})
         if job.get("status")=="completed" and self._valid(job): return str(Path(job["artifact_path"]))
         if job.get("status")=="completed": job.update(status="pending",error="artifact_missing_or_checksum_mismatch")
-        last_error=None
-        while job["attempts"] < self.max_attempts:
-            job.update(status="running",started_at=time.time(),error=None)
-            job["attempts"]+=1; self._save()
+        attempts_this_run=0; last_error=job.get("error")
+        # Retry budget applies to this invocation; a later resume can retry a previously exhausted job.
+        while attempts_this_run < self.max_attempts:
+            attempts_this_run+=1; job["attempts"]=int(job.get("attempts",0))+1
+            attempt_path=target.with_name(f"{target.stem}.attempt-{job['attempts']}{target.suffix}")
+            job.update(status="running",started_at=time.time(),error=None,last_attempt_path=str(attempt_path))
+            self._save()
             try:
                 target.parent.mkdir(parents=True,exist_ok=True)
-                result=generate(target)
-                artifact=Path(result if result is not None else target)
+                if attempt_path.exists(): attempt_path.unlink()
+                result=generate(attempt_path)
+                artifact=Path(result if result is not None else attempt_path)
                 if not artifact.is_file() or artifact.stat().st_size==0:
                     raise RuntimeError("Backend produced no non-empty artifact")
-                digest=self._digest(artifact)
-                job.update(status="completed",completed_at=time.time(),artifact_path=str(artifact.resolve()),
-                           size_bytes=artifact.stat().st_size,sha256=digest,error=None)
-                self._save(); return str(artifact)
+                digest=self._digest(artifact); size=artifact.stat().st_size
+                target.parent.mkdir(parents=True,exist_ok=True)
+                if artifact.resolve()!=target.resolve(): os.replace(artifact,target)
+                job.update(status="completed",completed_at=time.time(),artifact_path=str(target.resolve()),
+                           size_bytes=size,sha256=digest,error=None,last_attempt_path=None)
+                self._save(); return str(target)
             except Exception as exc:
                 last_error=f"{type(exc).__name__}: {exc}"
+                try:
+                    if attempt_path.exists(): attempt_path.unlink()
+                except OSError: pass
                 job.update(status="failed",failed_at=time.time(),error=last_error)
                 self._save()
-                if job["attempts"] < self.max_attempts: self.sleep(max(0,float(self.backoff(job["attempts"]))))
-        raise RuntimeError(f"Shot {shot_id} failed after {job['attempts']} attempts: {last_error}")
+                if attempts_this_run < self.max_attempts:
+                    self.sleep(max(0,float(self.backoff(attempts_this_run))))
+        raise RuntimeError(f"Shot {shot_id} failed after {job['attempts']} total attempts: {last_error}")
 
     def summary(self):
         counts={k:0 for k in ("pending","running","completed","failed")}
