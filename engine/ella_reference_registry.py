@@ -8,6 +8,19 @@ import hashlib, json, re
 _SAFE_ID=re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _ALLOWED={".png",".jpg",".jpeg",".webp"}
 
+def _validate_image_signature(path: Path) -> None:
+    """Reject mislabeled/non-image files before storing them as character references."""
+    with path.open("rb") as f:
+        head=f.read(12)
+    suffix=path.suffix.lower()
+    valid=(suffix==".png" and head.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or \
+          (suffix in (".jpg",".jpeg") and head.startswith(b"\\xff\\xd8\\xff")) or \
+          (suffix==".webp" and len(head)>=12 and head[:4]==b"RIFF" and head[8:12]==b"WEBP")
+    if not valid:
+        raise ValueError("file extension does not match a supported PNG/JPEG/WEBP image signature")
+    if path.stat().st_size < 12:
+        raise ValueError("reference image file is too small")
+
 def _sha256(path: Path) -> str:
     h=hashlib.sha256()
     with path.open("rb") as f:
@@ -43,6 +56,7 @@ class ReferenceRegistry:
         src=Path(image_path).resolve()
         if not src.is_file(): raise FileNotFoundError(src)
         if src.suffix.lower() not in _ALLOWED: raise ValueError("reference must be PNG, JPG, JPEG, or WEBP")
+        _validate_image_signature(src)
         digest=_sha256(src)
         # Store a managed copy so later source-file moves do not break a project.
         target_dir=self.root/character_id
