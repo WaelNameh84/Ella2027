@@ -1,0 +1,15 @@
+{
+  "base_model_id": "REPLACE_WITH_VERIFIED_CHECKPOINT_ID",
+  "base_model_revision": null,
+  "adapter_name": "ella_character",
+  "output_dir": "/kaggle/working/ella_adapters/character",
+  "rank": 4,
+  "alpha": 8,
+  "learning_rate": 0.0001,
+  "max_steps": 500,
+  "gradient_accumulation_steps": 4,
+  "checkpoint_every": 100,
+  "precision": "fp16",
+  "seed": 2027,
+  "allow_training": false
+}
