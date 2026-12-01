@@ -29,6 +29,11 @@ class ReferenceMotionTests(unittest.TestCase):
   spec=build_motion_spec(plan)
   self.assertIn("no face morphing",spec["negative_constraints"])
   self.assertIn("slow dolly in",motion_prompt(spec))
+ def test_wrong_extension_or_non_image_bytes_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); fake=root/"fake.png"; fake.write_bytes(b"not-an-image-content")
+   reg=ReferenceRegistry(root/"project")
+   with self.assertRaisesRegex(ValueError,"signature"): reg.register("hero",fake)
  def test_invalid_motion_speed_rejected(self):
   with self.assertRaises(ValueError): build_motion_spec(MotionPlan(action="runs",movement_speed="impossible"))
 
@@ -42,7 +47,7 @@ from test_offline_pipeline import SAMPLE
 class ReferencePipelineIntegrationTests(unittest.TestCase):
  def test_prepare_project_exports_approved_references(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); image=root/"hero.png"; image.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n"+b"0"*32)
+   root=Path(d); image=root/"hero.png"; image.write_bytes(bytes.fromhex("89504e470d0a1a0a")+b"0"*32)
    registry=ReferenceRegistry(root/"project")
    registry.register("hero",image,role="front",approved=True,reviewer="reviewer")
    manifest=prepare_project(story_from_dict(SAMPLE),root/"output",registry)
@@ -55,7 +60,7 @@ class ReferencePipelineIntegrationTests(unittest.TestCase):
    capabilities=BackendCapabilities("mock",True,supports_character_reference=False)
    def generate_shot(self,spec,path): raise AssertionError("must fail before backend call")
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d); image=root/"hero.jpg"; image.write_bytes(b"\\xff\\xd8\\xff"+b"0"*32)
+   root=Path(d); image=root/"hero.jpg"; image.write_bytes(bytes.fromhex("ffd8ff")+b"0"*32)
    registry=ReferenceRegistry(root/"project")
    registry.register("hero",image,approved=True,reviewer="reviewer")
    with self.assertRaisesRegex(ValueError,"does not declare reference-conditioning"):
