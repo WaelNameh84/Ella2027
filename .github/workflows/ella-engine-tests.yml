@@ -38,6 +38,10 @@ jobs:
         env:
           PYTHONPATH: training
         run: python -m unittest training.tests.test_model_candidate_gate -v
+      - name: Validate LTX metadata exporter
+        env:
+          PYTHONPATH: training
+        run: python -m unittest training.tests.test_ltx_metadata_export -v
       - name: Validate Kaggle notebook JSON and Python cells
         run: |
           python - <<'PY'
