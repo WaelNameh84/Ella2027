@@ -13,9 +13,9 @@ def _validate_image_signature(path: Path) -> None:
     with path.open("rb") as f:
         head=f.read(12)
     suffix=path.suffix.lower()
-    valid=(suffix==".png" and head.startswith(bytes.fromhex("89504e470d0a1a0a"))) or \\
-          (suffix in (".jpg",".jpeg") and head.startswith(bytes.fromhex("ffd8ff"))) or \\
-          (suffix==".webp" and len(head)>=12 and head[:4]==b"RIFF" and head[8:12]==b"WEBP")
+    valid = ((suffix == ".png" and head.startswith(bytes.fromhex("89504e470d0a1a0a")))
+             or (suffix in (".jpg", ".jpeg") and head.startswith(bytes.fromhex("ffd8ff")))
+             or (suffix == ".webp" and len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"))
     if not valid:
         raise ValueError("file extension does not match a supported PNG/JPEG/WEBP image signature")
     if path.stat().st_size < 12:
