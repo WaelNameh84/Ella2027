@@ -70,7 +70,7 @@ def record_benchmark(path: str | Path, record: BenchmarkRecord) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(asdict(record), ensure_ascii=False, sort_keys=True) + "\\n")
+        f.write(json.dumps(asdict(record), ensure_ascii=False, sort_keys=True) + "\n")
 
 
 def runtime_environment() -> dict[str, str]:
