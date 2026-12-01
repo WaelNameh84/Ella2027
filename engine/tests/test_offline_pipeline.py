@@ -59,4 +59,12 @@ class OfflinePipelineTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"exceeds_shot_duration"):
    align_dialogue_timeline_to_audio(timeline,{"shot_001:0":"long.wav"},lambda _:4.5)
 
+ def test_explicit_english_prompt_is_preserved_for_backend(self):
+  data={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"english_prompt":"A young woman enters an old library."}]}
+  spec=apply_continuity(story_from_dict(data))[0]
+  self.assertEqual(spec["english_prompt"],"A young woman enters an old library.")
+ def test_empty_english_prompt_is_rejected(self):
+  bad={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"english_prompt":"  "}]}
+  with self.assertRaisesRegex(ValueError,"english_prompt cannot be empty"): story_from_dict(bad)
+
 if __name__=="__main__": unittest.main()
