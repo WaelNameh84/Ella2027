@@ -60,10 +60,10 @@ class CogVideoX2BLocalBackend:
         if not prompt:
             raise ValueError("CogVideoX-2B backend requires an explicit English english_prompt from the story director")
         duration=float(shot_spec.get("duration_seconds",5.0))
-        if not 0<duration<=self.capabilities.max_duration_seconds:
-            raise ValueError("CogVideoX-2B supports shot durations up to 6 seconds")
-        frames=max(9,min(49,int(round(duration*8))+1))
-        frames=((frames-1)//8)*8+1
+        if not 1.0<=duration<=self.capabilities.max_duration_seconds:
+            raise ValueError("CogVideoX-2B supports shot durations from 1 to 6 seconds")
+        # The temporal VAE expects 8k+1 frames; round to the nearest whole second.
+        frames=max(9,min(49,int(round(duration))*8+1))
         shot_id=str(shot_spec.get("shot_id",""))
         stable_seed=int(shot_spec.get("seed",self.seed))
         if "seed" not in shot_spec and shot_id:
