@@ -8,7 +8,7 @@ This kit builds three separate, rights-aware specialist training packs:
 ## Run on Kaggle
 
 1. Run the resource-only notebook first:
-   \`notebooks/ELLA_CINEMATIC_ENGINE_KAGGLE_LAB.ipynb\`
+   \`notebooks/ELLA_CINEMATIC_ENGINE_TRAINER_KAGGLE.ipynb\`
 2. Upload/copy only training media that you own or have explicit permission to use.
 3. Create a draft manifest:
    \`python training/ella_dataset_manifest.py --input-dir /kaggle/input/your-approved-data --output /kaggle/working/ella_manifest.jsonl\`
@@ -30,7 +30,7 @@ Vimoo-1.0-Lite is now recorded as a research candidate, not an approved T4 runti
 The generic runtime is in `training/ella_adapter_runtime.py`. It provides:
 - GPU free-memory preflight (no model download).
 - PEFT adapter attachment only after a model-specific backend explicitly supplies verified `ella_lora_target_modules`.
-- Atomic checkpoint directories containing adapter weights, optimizer/scheduler state and RNG state, plus a `LATEST` resume pointer.
+- Atomic checkpoint directories containing adapter weights, optimizer/scheduler state and RNG state, plus a `LATEST` resume pointer. Stateful samplers are saved/restored when they expose `state_dict`/`load_state_dict`; generic samplers without that API do not promise exact mid-epoch sample-order replay.
 - A gradient-accumulation training loop whose `loss_fn(model, batch)` must be implemented by the chosen architecture backend.
 
 Copy `training/ELLA_RUNTIME_CONFIG.example.json`, set a verified checkpoint ID/revision and output directory, then run the config validation / GPU-only check:
