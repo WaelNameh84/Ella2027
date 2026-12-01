@@ -96,3 +96,21 @@
 - MiniMax-H3 license FAQ: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/QA-about-License.md
 
 تاريخ المراجعة: 2026-12-01. يجب إعادة التحقق من الترخيص ومتطلبات التشغيل عند تثبيت checkpoint محدد؛ قد تتغير الإصدارات والشروط.
+
+
+## إضافة مرشح حديث — Vimoo 1.0 (مراجعة 1 ديسمبر 2026)
+
+أُضيف Vimoo إلى قائمة الفحص، وليس إلى قائمة النماذج المعتمدة:
+
+- Vimoo-1.0-Lite يدمج T2V وI2V، وتذكر بطاقة النموذج أن denoiser يقارب 9.5B parameters.
+- بطاقة النموذج توصي بذاكرة GPU مقدارها 16GB وRAM مقدارها 32GB لتشغيل محلي؛ بطاقة Kaggle T4 ذات فئة 15GB لا تحقق ذلك بهامش آمن.
+- توجد نسخ Distilled وLoRA مخصصة في مسارات ComfyUI، لكن هذا لا يثبت توافقها مع T4 أو مع مسار Diffusers.
+- ترخيص مستودع Vimoo-1.0 يذكر Apache-2.0 للأوزان والكود الخاصة بـ Vimoo، مع ضرورة تدقيق إشعارات ومكونات الأطراف الثالثة.
+- قرارنا: **لا تنزيل ولا تدريب على T4 قبل فحص ملفات Lite/Distilled الفعلية وقياس الذاكرة والسرعة.**
+
+مصادر:
+- Hugging Face model card: https://huggingface.co/Vimoo-AI/Vimoo-1.0
+- Official repository: https://github.com/Vimoo-AI/Vimoo-1.0
+- Official technical report: https://vimoo.ai/research
+
+تنبيه: لا نخلط بين عبارة Lite وبين أنه خفيف تلقائياً على T4؛ رقم 9.5B واحتياج 16GB المنشوران يجعلان الاختبار المسبق إلزامياً.
