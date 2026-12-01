@@ -6,7 +6,7 @@ This module does not claim that arbitrary video diffusion architectures are trai
 architecture-specific forward/noise-conditioning remains the backend's responsibility.
 """
 from __future__ import annotations
-import argparse, json, os, random, shutil, tempfile
+import argparse, json, math, os, random, shutil, tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -32,6 +32,10 @@ class RuntimeConfig:
         if self.rank < 1 or self.alpha < 1: raise ValueError("rank and alpha must be positive")
         if self.max_steps < 1 or self.gradient_accumulation_steps < 1: raise ValueError("steps and accumulation must be positive")
         if self.precision not in {"fp32", "fp16", "bf16"}: raise ValueError("unsupported precision")
+        if not math.isfinite(self.learning_rate) or self.learning_rate <= 0:
+            raise ValueError("learning_rate must be finite and positive")
+        if self.checkpoint_every < 0:
+            raise ValueError("checkpoint_every cannot be negative")
 
 def preflight(required_vram_gib: float, device_index: int = 0) -> dict[str, Any]:
     try:
@@ -63,7 +67,8 @@ def attach_peft_adapter(model: Any, config: RuntimeConfig) -> Any:
     return get_peft_model(model, lora, adapter_name=config.adapter_name)
 
 def save_checkpoint(adapter_model: Any, optimizer: Any, step: int, config: RuntimeConfig,
-                    output_dir: str | Path, scheduler: Any = None) -> Path:
+                    output_dir: str | Path, scheduler: Any = None,
+                    sampler: Any = None) -> Path:
     root = Path(output_dir); root.mkdir(parents=True, exist_ok=True)
     target = root / f"checkpoint-{step:08d}"
     temp = Path(tempfile.mkdtemp(prefix=".ella-checkpoint-", dir=root))
@@ -74,6 +79,8 @@ def save_checkpoint(adapter_model: Any, optimizer: Any, step: int, config: Runti
                  "python_rng": random.getstate(), "torch_rng": torch.get_rng_state()}
         if torch.cuda.is_available(): state["cuda_rng"] = torch.cuda.get_rng_state_all()
         if scheduler is not None: state["scheduler"] = scheduler.state_dict()
+        if sampler is not None and callable(getattr(sampler, "state_dict", None)):
+            state["sampler"] = sampler.state_dict()
         torch.save(state, temp / "trainer_state.pt")
         (temp / "runtime_config.json").write_text(json.dumps(asdict(config), indent=2) + "\n")
         if target.exists(): shutil.rmtree(target)
@@ -86,20 +93,36 @@ def save_checkpoint(adapter_model: Any, optimizer: Any, step: int, config: Runti
     return target
 
 def load_checkpoint(adapter_model: Any, optimizer: Any, output_dir: str | Path,
-                    scheduler: Any = None, checkpoint: str | Path | None = None) -> int:
+                    scheduler: Any = None, checkpoint: str | Path | None = None,
+                    sampler: Any = None, config: RuntimeConfig | None = None) -> int:
     import torch
     root = Path(output_dir)
     if checkpoint is None:
         marker = root / "LATEST"
         if not marker.is_file(): raise FileNotFoundError("No LATEST checkpoint found")
         checkpoint = root / marker.read_text().strip()
-    checkpoint = Path(checkpoint)
-    saved_config = json.loads((checkpoint / "runtime_config.json").read_text())
+    checkpoint = Path(checkpoint).resolve()
+    root_resolved = root.resolve()
+    if not checkpoint.is_relative_to(root_resolved):
+        raise ValueError("Checkpoint path must stay inside output_dir")
+    config_path, state_path = checkpoint / "runtime_config.json", checkpoint / "trainer_state.pt"
+    if not config_path.is_file() or not state_path.is_file() or not (checkpoint / "adapter").is_dir():
+        raise FileNotFoundError("Checkpoint is incomplete")
+    saved_config = json.loads(config_path.read_text())
+    if config is not None:
+        for key in ("base_model_id", "base_model_revision", "adapter_name", "rank", "alpha"):
+            if saved_config.get(key) != getattr(config, key):
+                raise ValueError(f"Checkpoint configuration mismatch: {key}")
     adapter_name = saved_config.get("adapter_name") or getattr(adapter_model, "active_adapter", "default")
     adapter_model.load_adapter(str(checkpoint / "adapter"), adapter_name=adapter_name)
     state = torch.load(checkpoint / "trainer_state.pt", map_location="cpu", weights_only=False)
     optimizer.load_state_dict(state["optimizer"])
     if scheduler is not None and "scheduler" in state: scheduler.load_state_dict(state["scheduler"])
+    if sampler is not None and "sampler" in state:
+        load_sampler = getattr(sampler, "load_state_dict", None)
+        if not callable(load_sampler):
+            raise RuntimeError("Checkpoint contains sampler state but sampler cannot restore it")
+        load_sampler(state["sampler"])
     random.setstate(state["python_rng"]); torch.set_rng_state(state["torch_rng"])
     if torch.cuda.is_available() and "cuda_rng" in state: torch.cuda.set_rng_state_all(state["cuda_rng"])
     return int(state["step"])
@@ -117,7 +140,11 @@ def train(adapter_model: Any, dataloader: Any, optimizer: Any,
     import torch
     random.seed(config.seed); torch.manual_seed(config.seed)
     if torch.cuda.is_available(): torch.cuda.manual_seed_all(config.seed)
-    step = load_checkpoint(adapter_model, optimizer, config.output_dir, scheduler) if resume else 0
+    sampler = getattr(dataloader, "sampler", None)
+    if sampler is None:
+        sampler = getattr(getattr(dataloader, "batch_sampler", None), "sampler", None)
+    step = load_checkpoint(adapter_model, optimizer, config.output_dir, scheduler,
+                           sampler=sampler, config=config) if resume else 0
     adapter_model.train(); optimizer.zero_grad(set_to_none=True)
     micro = 0; losses = []
     while step < config.max_steps:
@@ -131,10 +158,12 @@ def train(adapter_model: Any, dataloader: Any, optimizer: Any,
                 if scheduler is not None: scheduler.step()
                 step += 1; losses.append(float(loss.detach().item()) * config.gradient_accumulation_steps)
                 if config.checkpoint_every and step % config.checkpoint_every == 0:
-                    save_checkpoint(adapter_model, optimizer, step, config, config.output_dir, scheduler)
+                    save_checkpoint(adapter_model, optimizer, step, config, config.output_dir,
+                                    scheduler, sampler=sampler)
                 if step >= config.max_steps: break
         if not progressed: raise RuntimeError("Dataloader is empty")
-    path = save_checkpoint(adapter_model, optimizer, step, config, config.output_dir, scheduler)
+    path = save_checkpoint(adapter_model, optimizer, step, config, config.output_dir,
+                           scheduler, sampler=sampler)
     return {"ok": True, "steps": step, "mean_recent_loss": sum(losses[-20:]) / max(1, len(losses[-20:])),
             "checkpoint": str(path), "training_executed": True}
 
