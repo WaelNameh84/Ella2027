@@ -60,3 +60,7 @@ python training/ella_training_preflight.py --pack-dir ella_training_pack --media
 تتحقق البوابة من اكتمال train/validation/test، والحد الأدنى للمجموعات التسلسلية المستقلة، وعدم تسرب المجموعة نفسها بين الأقسام، وموافقة التدريب والمراجعة البشرية، ونجاح تدقيق ملفات الوسائط. الحدود الافتراضية 10 مجموعات تدريب و3 تحقق و3 اختبار؛ يمكن تعديلها عبر معاملات CLI عند الحاجة. هذه بوابة جودة بيانات وليست تصريحاً بتدريب الأوزان.
 
 اقرأ أيضاً `training/ELLA_DATASET_BLUEPRINT_AR.md` و`training/ELLA_FIRST_RUN_RUNBOOK_AR.md` قبل أول جلسة GPU.
+
+
+## LTX metadata export (no media copies)
+After a profile passes `ella_training_preflight.py`, export LTX-Video-Trainer metadata with `training/ella_ltx_metadata_export.py`. It requires an explicit `caption_en` field, emits train/validation/test JSON metadata, and does not copy videos or start preprocessing/training. See `training/ELLA_LTX_METADATA_EXPORT_AR.md`.
