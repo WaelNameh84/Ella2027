@@ -1,0 +1,35 @@
+{
+  "title": "مشهد تجريبي",
+  "style": "cinematic realistic, natural lighting",
+  "aspect_ratio": "16:9",
+  "fps": 24,
+  "characters": [
+    {
+      "character_id": "heroine",
+      "name": "ليلى",
+      "visual_description": "امرأة شابة، شعر أسود قصير، عينان بنيتان، معطف أخضر داكن",
+      "voice_description": "صوت نسائي عربي دافئ",
+      "wardrobe_lock": "المعطف الأخضر الداكن نفسه في جميع المشاهد"
+    }
+  ],
+  "shots": [
+    {
+      "shot_id": "shot_001",
+      "scene_id": "scene_001",
+      "duration_seconds": 5,
+      "prompt": "تدخل ليلى مكتبة قديمة مضاءة بضوء الشمس، غبار خفيف في الهواء",
+      "camera": "wide establishing shot, slow dolly in",
+      "action": "تمشي بهدوء وتنظر حولها",
+      "character_ids": ["heroine"],
+      "dialogue": [
+        {
+          "character_id": "heroine",
+          "text": "هل يوجد أحد هنا؟",
+          "language": "ar",
+          "emotion": "curious"
+        }
+      ],
+      "continuity_notes": "الحفاظ على المعطف والملامح نفسها"
+    }
+  ]
+}
