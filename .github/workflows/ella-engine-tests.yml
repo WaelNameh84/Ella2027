@@ -1,0 +1,26 @@
+name: Ella Cinematic Engine offline tests
+
+on:
+  push:
+    branches:
+      - feature/ella-cinematic-engine-lab
+  pull_request:
+    branches:
+      - main
+      - feature/ella-cinematic-engine-lab
+  workflow_dispatch:
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run offline unit tests
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest discover -s engine/tests -v
