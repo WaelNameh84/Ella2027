@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarize only artifact-verified benchmark records; avoid unsupported model rankings."""
 from __future__ import annotations
-import argparse, json, statistics
+import argparse, json, math, statistics
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +30,44 @@ def load_records(path: str | Path) -> list[dict[str, Any]]:
 
 
 def summarize(rows: list[dict[str, Any]], minimum_common_cases: int=3) -> dict[str, Any]:
+    if minimum_common_cases < 1:
+        raise ValueError("minimum_common_cases must be positive")
     grouped: dict[str,list[dict[str,Any]]]={}
-    for row in rows: grouped.setdefault(row["backend_id"],[]).append(row)
+    for index, original in enumerate(rows, 1):
+        row = dict(original)
+        required = ("backend_id", "model_revision", "wall_seconds",
+                    "requested_seconds", "peak_vram_mb", "valid_video", "notes")
+        missing = [key for key in required if key not in row]
+        if missing:
+            raise ValueError(f"record {index} missing fields: {missing}")
+        if row["valid_video"] is not True:
+            raise ValueError(f"record {index} is not a validated video record")
+        notes = row["notes"]
+        if isinstance(notes, str):
+            try: notes = json.loads(notes)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"record {index} notes are not JSON") from exc
+        if not isinstance(notes, dict):
+            raise ValueError(f"record {index} notes must be a JSON object")
+        case_id = str(row.get("_case_id") or notes.get("case_id", "")).strip()
+        if not case_id:
+            raise ValueError(f"record {index} has no case_id")
+        row["_case_id"] = case_id
+        if not str(row["backend_id"]).strip() or not str(row["model_revision"]).strip():
+            raise ValueError(f"record {index} has empty backend_id or model_revision")
+        for key in ("wall_seconds", "requested_seconds"):
+            try: value = float(row[key])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"record {index} has invalid {key}") from exc
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"record {index} has invalid {key}")
+        if row["peak_vram_mb"] is not None:
+            try: vram = float(row["peak_vram_mb"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"record {index} has invalid peak_vram_mb") from exc
+            if not math.isfinite(vram) or vram < 0:
+                raise ValueError(f"record {index} has invalid peak_vram_mb")
+        grouped.setdefault(str(row["backend_id"]), []).append(row)
     case_sets={name:{r["_case_id"] for r in items} for name,items in grouped.items()}
     common=set.intersection(*case_sets.values()) if case_sets else set()
     duplicate_cases={}
