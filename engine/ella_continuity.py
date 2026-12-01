@@ -35,7 +35,8 @@ def apply_continuity(story: Story) -> list[dict[str,Any]]:
     for s in story.shots:
         motion=build_motion_spec(MotionPlan(**s.motion_plan)) if s.motion_plan else None
         out.append({"shot_id":s.shot_id,"scene_id":s.scene_id,"duration_seconds":s.duration_seconds,
-          "positive_prompt":continuity_prompt(story,s.character_ids or [])+" "+s.prompt,\n          "english_prompt":s.english_prompt,
+          "positive_prompt":continuity_prompt(story,s.character_ids or [])+" "+s.prompt,
+          "english_prompt":s.english_prompt,
           "camera":s.camera,"action":s.action,"dialogue":[d.__dict__ for d in (s.dialogue or [])],
           "character_ids":s.character_ids or [],"continuity_notes":s.continuity_notes,
           "motion_spec":motion,
