@@ -8,6 +8,8 @@ class RuntimeTests(unittest.TestCase):
     def test_config_validation(self):
         rt.RuntimeConfig(base_model_id="model").validate()
         with self.assertRaises(ValueError): rt.RuntimeConfig(base_model_id="", rank=0).validate()
+        with self.assertRaises(ValueError): rt.RuntimeConfig(base_model_id="m", learning_rate=float("nan")).validate()
+        with self.assertRaises(ValueError): rt.RuntimeConfig(base_model_id="m", checkpoint_every=-1).validate()
 
     def test_training_is_locked_by_default(self):
         with self.assertRaisesRegex(RuntimeError, "locked"):
@@ -32,9 +34,21 @@ class RuntimeTests(unittest.TestCase):
         param=torch.nn.Parameter(torch.tensor(1.0))
         optimizer=torch.optim.SGD([param],lr=0.1)
         cfg=rt.RuntimeConfig(base_model_id="test",output_dir=tempfile.mkdtemp(),adapter_name="ella_test")
-        saved=rt.save_checkpoint(model,optimizer,7,cfg,cfg.output_dir)
+        class Sampler:
+            def __init__(self): self.position = 13
+            def state_dict(self): return {"position": self.position}
+            def load_state_dict(self, state): self.position = state["position"]
+        sampler=Sampler()
+        saved=rt.save_checkpoint(model,optimizer,7,cfg,cfg.output_dir,sampler=sampler)
         self.assertTrue((saved/"trainer_state.pt").is_file())
-        self.assertEqual(rt.load_checkpoint(model,optimizer,cfg.output_dir),7)
+        restored=Sampler(); restored.position=0
+        self.assertEqual(rt.load_checkpoint(model,optimizer,cfg.output_dir,sampler=restored,config=cfg),7)
+        self.assertEqual(restored.position,13)
         self.assertEqual(model.loaded[1],"ella_test")
+        wrong=rt.RuntimeConfig(base_model_id="different",output_dir=cfg.output_dir,adapter_name="ella_test")
+        with self.assertRaisesRegex(ValueError,"configuration mismatch"):
+            rt.load_checkpoint(model,optimizer,cfg.output_dir,config=wrong)
+        with self.assertRaisesRegex(ValueError,"inside output_dir"):
+            rt.load_checkpoint(model,optimizer,cfg.output_dir,checkpoint=Path(cfg.output_dir).parent / "escape")
 
 if __name__=="__main__": unittest.main()
