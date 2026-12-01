@@ -56,7 +56,7 @@ class ShotJobManager:
         while attempts_this_run < self.max_attempts:
             attempts_this_run+=1; job["attempts"]=int(job.get("attempts",0))+1
             attempt_path=target.with_name(f"{target.stem}.attempt-{job['attempts']}{target.suffix}")
-            job.update(status="running",started_at=time.time(),error=None,last_attempt_path=str(attempt_path))
+            attempt_started_ns=time.time_ns()\n            job.update(status="running",started_at=time.time(),error=None,last_attempt_path=str(attempt_path))
             self._save()
             try:
                 target.parent.mkdir(parents=True,exist_ok=True)
