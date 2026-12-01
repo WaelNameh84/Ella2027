@@ -27,7 +27,7 @@ class ReferenceMotionTests(unittest.TestCase):
  def test_motion_plan_creates_structured_constraints(self):
   plan=MotionPlan(action="walks toward the window",camera_motion="slow dolly in",start_pose="standing",end_pose="stops")
   spec=build_motion_spec(plan)
-  self.assertIn("avoid face morphing",spec["negative_constraints"])
+  self.assertIn("no face morphing",spec["negative_constraints"])
   self.assertIn("slow dolly in",motion_prompt(spec))
  def test_invalid_motion_speed_rejected(self):
   with self.assertRaises(ValueError): build_motion_spec(MotionPlan(action="runs",movement_speed="impossible"))
@@ -60,3 +60,13 @@ class ReferencePipelineIntegrationTests(unittest.TestCase):
    registry.register("hero",image,approved=True,reviewer="reviewer")
    with self.assertRaisesRegex(ValueError,"does not declare reference-conditioning"):
     render_project(story_from_dict(SAMPLE),Backend(),root/"out",registry)
+
+class MotionStorySchemaTests(unittest.TestCase):
+ def test_optional_motion_plan_is_exported_in_shot_spec(self):
+  from ella_story_schema import story_from_dict
+  from ella_continuity import apply_continuity
+  from test_offline_pipeline import SAMPLE
+  data={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"motion_plan":{"action":"walks forward","camera_motion":"slow dolly in","movement_speed":"slow"}}]}
+  spec=apply_continuity(story_from_dict(data))[0]
+  self.assertEqual(spec["motion_spec"]["subject_action"],"walks forward")
+  self.assertIn("slow dolly in",spec["motion_prompt"])
