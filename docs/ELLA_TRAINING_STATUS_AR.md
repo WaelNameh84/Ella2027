@@ -117,3 +117,10 @@ python training/ella_model_gate.py --candidate cogvideox-2b --evidence evidence.
 - أضيف CI يفحص JSON الدفتر ويعمل compile لكل خلايا Python دون تشغيل Kaggle أو تنزيل الأوزان.
 - آخر تشغيل ناجح على commit 16ef4bad: **49 اختبار Python ناجحاً**، والتحقق من دفتر Kaggle نجح لعدد 12 خلية.
 - ما زال اختبار inference الحقيقي على Kaggle معلقاً على توفر checkpoint محلي وحصة GPU؛ لا يوجد تدريب أوزان فعلي بعد.
+
+
+## تمرير prompt إنجليزي إلى Backend عند الحاجة (1 ديسمبر 2026)
+- أضيف الحقل الاختياري english_prompt إلى Shot schema، مع التحقق من عدم كونه فارغاً عند توفيره.
+- يمرره continuity layer إلى shot spec؛ يمكن لطبقة Story Director أو المراجع البشري وضع ترجمة إنجليزية دقيقة دون تغيير النص العربي الأصلي أو الحوار.
+- هذا لا ينفذ ترجمة آلية ولا يغيّر لغة الحوار؛ Backend CogVideoX التجريبي يرفض اللقطة إذا لم يتوفر english_prompt صريح.
+- آخر تشغيل ناجح: **52 اختباراً** ونجاح فحص JSON/compile لخلايا دفتر Kaggle (13 خلية) على commit 966399c8، GitHub Actions run 46708710743.
