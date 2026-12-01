@@ -53,4 +53,10 @@ class OfflinePipelineTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"missing_audio_for_utterance"):
    align_dialogue_timeline_to_audio(timeline,{},lambda _:1.0)
 
+ def test_tts_audio_cannot_overflow_shot_duration(self):
+  from ella_audio_timeline import align_dialogue_timeline_to_audio
+  timeline=build_dialogue_timeline(story_from_dict(SAMPLE))
+  with self.assertRaisesRegex(ValueError,"exceeds_shot_duration"):
+   align_dialogue_timeline_to_audio(timeline,{"shot_001:0":"long.wav"},lambda _:4.5)
+
 if __name__=="__main__": unittest.main()
