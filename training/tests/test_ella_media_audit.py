@@ -14,7 +14,7 @@ class MediaAuditTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"clip.mp4"; p.write_bytes(b"video")
    with self._mock_probe(payload):
-    result=inspect_video(p)
+    result=inspect_video(p, ffprobe='/mock/ffprobe')
    self.assertEqual(result["width"],640)
    self.assertEqual(result["sha256"],hashlib.sha256(b"video").hexdigest())
  def test_rejects_file_without_video_stream(self):
@@ -35,7 +35,7 @@ class MediaAuditTests(unittest.TestCase):
    manifest=Path(d)/"manifest.jsonl"
    manifest.write_text("\n".join(json.dumps({"video_path":str(p)}) for _ in range(2)))
    with self._mock_probe(payload):
-    result=audit_manifest(manifest)
+    result=audit_manifest(manifest, ffprobe='/mock/ffprobe')
    self.assertEqual(result["row_count"],2)
    self.assertEqual(result["rejected_count"],1)
    self.assertIn("duplicate_file_content",result["results"][1]["errors"])
