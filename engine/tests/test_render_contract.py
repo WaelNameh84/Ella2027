@@ -34,4 +34,29 @@ class RenderContractTests(unittest.TestCase):
         bad={**SAMPLE,"shots":[{**SAMPLE["shots"][0],"duration_seconds":float("nan")}]}
         with self.assertRaises(ValueError): story_from_dict(bad)
 
+    def test_render_project_resumes_without_regenerating_completed_shots(self):
+        story=story_from_dict(SAMPLE); backend=FakeBackend()
+        with tempfile.TemporaryDirectory() as d:
+            first=render_project(story,backend,d)
+            second=render_project(story,backend,d)
+            self.assertEqual(first,second)
+            self.assertEqual(backend.calls,["shot_001","shot_002"])
+    def test_render_project_resumes_after_partial_failure(self):
+        story=story_from_dict(SAMPLE)
+        class FailsOnce(FakeBackend):
+            def __init__(self): super().__init__(); self.failed=False
+            def generate_shot(self,spec,output_path):
+                self.calls.append(spec["shot_id"])
+                if spec["shot_id"]=="shot_002" and not self.failed:
+                    self.failed=True
+                    raise RuntimeError("temporary")
+                output_path.parent.mkdir(parents=True,exist_ok=True)
+                output_path.write_bytes(b"fake-video-artifact")
+                return output_path
+        with tempfile.TemporaryDirectory() as d:
+            backend=FailsOnce()
+            with self.assertRaises(RuntimeError): render_project(story,backend,d,max_attempts=1)
+            render_project(story,backend,d,max_attempts=1)
+            self.assertEqual(backend.calls,["shot_001","shot_002","shot_002"])
+
 if __name__=="__main__": unittest.main()
