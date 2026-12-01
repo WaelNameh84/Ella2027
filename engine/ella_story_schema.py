@@ -14,7 +14,7 @@ class Dialogue:
 @dataclass
 class Shot:
  shot_id:str; scene_id:str; duration_seconds:float; prompt:str; camera:str="medium shot, stable camera"; action:str=""
- dialogue:list[Dialogue]|None=None; character_ids:list[str]|None=None; continuity_notes:str=""; motion_plan:dict[str,Any]|None=None
+ dialogue:list[Dialogue]|None=None; character_ids:list[str]|None=None; continuity_notes:str=""; motion_plan:dict[str,Any]|None=None; english_prompt:str|None=None
 @dataclass
 class Story:
  title:str; style:str; characters:list[Character]; shots:list[Shot]; aspect_ratio:str="16:9"; fps:int=24
@@ -37,7 +37,7 @@ class Story:
    try: duration=float(s.duration_seconds)
    except (TypeError,ValueError): duration=float("nan")
    if not math.isfinite(duration) or duration<=0: errors.append(f"{s.shot_id}: duration must be finite and positive")
-   if not isinstance(s.prompt,str) or not s.prompt.strip(): errors.append(f"{s.shot_id}: prompt is required")
+   if not isinstance(s.prompt,str) or not s.prompt.strip(): errors.append(f"{s.shot_id}: prompt is required")\n   if s.english_prompt is not None and (not isinstance(s.english_prompt,str) or not s.english_prompt.strip()): errors.append(f"{s.shot_id}: english_prompt cannot be empty")
    unknown=set(s.character_ids or [])-known
    if unknown: errors.append(f"{s.shot_id}: unknown characters {sorted(unknown)}")
    for d in s.dialogue or []:
