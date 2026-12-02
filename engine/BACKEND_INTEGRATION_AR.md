@@ -39,3 +39,8 @@ backend = CogVideoX2BLocalBackend("/path/to/local/CogVideoX-2b")
 backend.load()
 ```
 لا تشغّل load() على Kaggle قبل مراجعة تقرير الموارد وحجم جميع ملفات checkpoint. لا يوجد تنزيل أو inference في اختبارات CPU.
+
+
+## فرض التوافق قبل التوليد
+
+إذا أعلن backend عن `capabilities`، فإن `render_project` يطلب `RenderRequirements` صريحة قبل إنشاء أي مهمة. تتحقق البوابة من أن FPS يطابق FPS القصة، وأن المدة المطلوبة لا تقل عن أطول لقطة، ثم تفحص الدقة والمدة والصوت والميزات التي أعلنها backend. Backends الاختبارية القديمة التي لا تعلن capabilities تستمر عبر مسار الاختبار البسيط؛ أما أي backend فعلي فيجب أن يعلن قدراته ويُمرّر له عقد المتطلبات.
