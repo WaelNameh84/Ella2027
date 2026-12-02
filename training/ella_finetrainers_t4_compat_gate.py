@@ -15,7 +15,7 @@ def cmd(args, cwd=None, timeout=180):
         return {"returncode": -1, "error": f"{type(e).__name__}: {e}"}
 
 def run(output: Path) -> dict:
-    r = {"tool":"ella-finetrainers-t4-compat-gate","version":"1.0.0",
+    r = {"tool":"ella-finetrainers-t4-compat-gate","version":"1.1.0",
          "pinned_release":"v0.2.0","pinned_commit":PIN,
          "weights_downloaded":False,"base_model_loaded":False,
          "model_training_started":False,"trainer_backend_certified":False,
@@ -81,8 +81,8 @@ def run(output: Path) -> dict:
     torch_ok=torch.__version__.startswith("2.5.1")
     r["checks"]["reference_environment_parity"]={
       "python_3_10":py_ok,"torch_2_5_1":torch_ok,
-      "exact_reference_stack":py_ok and torch.__version__.startswith("2.5.1+cu124"),
-      "note":"Upstream's documented test stack is Python 3.10.14 / PyTorch 2.5.1+cu124 on A100; other versions are not certified by that evidence."
+      "exact_reference_stack":False,
+      "note":"Python 3.10.14 / PyTorch 2.5.1+cu124 match the documented core runtime, but installed dependency releases are not an exact match to upstream dev pins; upstream evidence is on A100, not T4."
     }
 
     # Check installed modules without installing or downloading anything.
@@ -95,13 +95,13 @@ def run(output: Path) -> dict:
             versions[name]=f"MISSING_OR_IMPORT_ERROR: {type(e).__name__}: {e}"
     r["installed_packages"]=versions
 
-    # Real tiny PEFT + Diffusers-hook + FP16 optimizer integration test.
-    # This is deliberately a toy module, NOT the LTX transformer.
-    test={"ok":False,"scope":"synthetic linear module only; not full LTX architecture"}
+    # T4 has no native FP8 tensor cores. Do NOT cast module storage to FP8 here.
+    # Test the supported FP16 + PEFT LoRA + AdamW path only.
+    # This synthetic test does NOT certify the full LTX trainer or memory fit.
+    test={"ok":False,"scope":"synthetic FP16 linear module only; not full LTX architecture"}
     try:
         from diffusers.hooks import apply_layerwise_casting
         from peft import LoraConfig, get_peft_model
-        import torch
         from torch import nn
         class TinyBlock(nn.Module):
             def __init__(self):
@@ -109,13 +109,12 @@ def run(output: Path) -> dict:
             def forward(self,x): return self.to_q(x)
         base=TinyBlock().to(device="cuda",dtype=torch.float16)
         for z in base.parameters(): z.requires_grad_(False)
-        apply_layerwise_casting(base,storage_dtype=torch.float8_e4m3fn,
-             compute_dtype=torch.float16,skip_modules_pattern=[],non_blocking=True)
-        base=base.to("cuda")
         model=get_peft_model(base,LoraConfig(r=4,lora_alpha=4,target_modules=["to_q"],
                                   lora_dropout=0.0,bias="none"))
         trainable=[z for z in model.parameters() if z.requires_grad]
         if not trainable: raise RuntimeError("PEFT produced no trainable adapter parameters")
+        if not all(z.dtype == torch.float16 for z in trainable):
+            raise RuntimeError("LoRA adapter parameters are not FP16")
         opt=torch.optim.AdamW(trainable,lr=1e-4)
         torch.cuda.reset_peak_memory_stats(0)
         losses=[]
@@ -131,23 +130,26 @@ def run(output: Path) -> dict:
         torch.cuda.synchronize()
         test={"ok":True,"steps":2,"trainable_parameter_count":sum(z.numel() for z in trainable),
               "losses_finite":all(__import__("math").isfinite(x) for x in losses),
+              "diffusers_layerwise_casting_api_imported":True,
+              "fp8_storage_cast_applied":False,
+              "precision":"FP16 weights, activations, and LoRA adapters; FP32 loss accumulation",
               "peak_allocated_vram_gib":round(torch.cuda.max_memory_allocated(0)/1024**3,4),
-              "scope":"Diffusers FP8-storage/FP16-compute hook + PEFT LoRA + AdamW on a synthetic linear module; not full LTX transformer"}
+              "scope":"PEFT LoRA + AdamW FP16 on a synthetic linear module; Diffusers hook API import only; not full LTX transformer"}
         r["synthetic_optimizer_step_executed"]=True
         del model,base,opt
         torch.cuda.empty_cache()
     except Exception as e:
         test={"ok":False,"error":f"{type(e).__name__}: {e}",
-              "scope":"synthetic integration only; no LTX weights loaded"}
+              "scope":"synthetic FP16 PEFT integration only; no LTX weights loaded"}
     r["checks"]["synthetic_peft_optimizer"]=test
 
     if not test["ok"]:
-        r["decision"]="BLOCKED_SYNTHETIC_PEFT_HOOK_OPTIMIZER_TEST"
+        r["decision"]="BLOCKED_SYNTHETIC_FP16_PEFT_OPTIMIZER_TEST"
     elif not r["checks"]["reference_environment_parity"]["exact_reference_stack"]:
-        r["decision"]="PASS_TOY_INTEGRATION_BUT_ENVIRONMENT_NOT_UPSTREAM_CERTIFIED"
+        r["decision"]="PASS_FP16_TOY_LORA_ONLY__ENVIRONMENT_NOT_UPSTREAM_CERTIFIED"
     else:
-        r["decision"]="PASS_TOY_INTEGRATION__FULL_LTX_TRANSFORMER_STILL_UNCERTIFIED"
-    r["next_gate"]="Do not download weights yet. First reproduce the pinned upstream dependency stack on a supported Python runtime, then run a separately authorized minimal real LTX transformer/LoRA memory test. Full LTX certification requires actual base weights."
+        r["decision"]="PASS_FP16_TOY_LORA_ONLY__FULL_LTX_TRANSFORMER_STILL_UNCERTIFIED"
+    r["next_gate"]="Do not download weights yet. Next run a separately authorized minimal real LTX transformer/LoRA memory test in FP16. Do not use FP8 storage casting on T4. Full LTX certification requires actual base weights."
     return r
 
 def main():
