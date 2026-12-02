@@ -11,7 +11,7 @@ CANDIDATES = {
   "training_route":"Pinned Hugging Face finetrainers SFT LoRA with Diffusers layerwise casting",
   "published_lora_vram_gib":5.0,
   "published_conditions":"training-only; no validation; 49x512x768; rank 128; precomputed conditions/latents; FP8 weight storage; gradient checkpointing",
-  "precision_path":"Diffusers layerwise casting stores weights in FP8 and upcasts for compute using transformer_dtype. For T4, the candidate path must explicitly use FP16 compute; this is not native FP8 tensor-core compute.",
+  "precision_path":"Pinned finetrainers v0.2.0 layerwise casting stores transformer weights in FP8 and upcasts for compute. LTX defaults text_encoder_dtype, transformer_dtype and vae_dtype to BF16; T4 must explicitly use FP16 for all three and layerwise_upcasting_modules=transformer. No native FP8 tensor-core compute is implied.",
   "extra_memory_note":"precomputation may require more memory, typically under 16 GiB; T4 has about 15 GiB and may be too tight",
   "hardware_caveat":"The upstream documented test environment is A100, not T4. A tiny Diffusers hook smoke test is necessary but does not certify the full LTX transformer, optimizer, dataloader, or end-to-end trainer on T4.",
   "status":"research_candidate_t4_smoke_required"
