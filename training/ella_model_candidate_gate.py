@@ -51,6 +51,19 @@ CANDIDATES = {
 }
 
 
+def merge_precision_report(report: dict[str,Any], precision: dict[str,Any]) -> dict[str,Any]:
+    expected=report.get("gpus") or []
+    actual=precision.get("gpu") or {}
+    matches=any(g.get("name")==actual.get("name") and str(g.get("cc"))==str(actual.get("compute_capability"))
+                for g in expected)
+    safe=(precision.get("cuda_available") is True and precision.get("weights_downloaded") is False
+          and precision.get("training_started") is False and matches)
+    report["precision_probe"]={"gpu_matches_hardware":matches,"safe_probe":safe,
+                               "decision":precision.get("decision")}
+    report["tests"]=precision.get("tests",{}) if safe else {}
+    return report
+
+
 def evaluate(report: dict[str,Any]) -> dict[str,Any]:
     gpus=report.get("gpus") or []
     cards=[]
@@ -69,7 +82,7 @@ def evaluate(report: dict[str,Any]) -> dict[str,Any]:
     else:
         hook_test=report.get("tests",{}).get(
             "diffusers_layerwise_cast_fp8_storage_fp16_compute_backward",{})
-        if hook_test.get("ok") is True:
+        if report.get("precision_probe",{}).get("safe_probe") is True and hook_test.get("ok") is True:
             ltx["decision"]="tiny_diffusers_layerwise_cast_smoke_pass__full_ltx_trainer_uncertified"
         else:
             ltx["decision"]="t4_layerwise_cast_smoke_required"
@@ -99,8 +112,7 @@ def main() -> None:
     report=json.loads(args.hardware_report.read_text(encoding="utf-8"))
     if args.precision_report and args.precision_report.is_file():
         precision=json.loads(args.precision_report.read_text(encoding="utf-8"))
-        report["tests"]=precision.get("tests",{})
-        report["precision_probe_decision"]=precision.get("decision")
+        report=merge_precision_report(report,precision)
     result=evaluate(report)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
