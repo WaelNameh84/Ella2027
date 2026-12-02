@@ -9,6 +9,7 @@ from ella_continuity import build_continuity_bible, apply_continuity
 from ella_audio_timeline import build_dialogue_timeline, to_srt
 from ella_reference_registry import ReferenceRegistry
 from ella_job_manager import ShotJobManager
+from ella_backend_contract import RenderRequirements, require_compatible_backend
 class VideoBackend(Protocol):
  def generate_shot(self,shot_spec:dict[str,Any],output_path:Path)->Path: ...
 def _attach_references(specs:list[dict[str,Any]],registry:ReferenceRegistry|None,backend_supports_references:bool)->list[dict[str,Any]]:
@@ -35,10 +36,15 @@ def prepare_project(story:Story,output_dir:str|Path,reference_registry:Reference
  (root/"project_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
  return manifest
 def render_project(story:Story,backend:VideoBackend,output_dir:str|Path,reference_registry:ReferenceRegistry|None=None,
-                   max_attempts:int=2,sleep=None,backoff=None)->list[str]:
+                   max_attempts:int=2,sleep=None,backoff=None,
+                   render_requirements:RenderRequirements|None=None)->list[str]:
  """Render/resume shots; successful checksum-valid artifacts are never generated again."""
  story.validate(); root=Path(output_dir); (root/"shots").mkdir(parents=True,exist_ok=True)
  capabilities=getattr(backend,"capabilities",None)
+ if capabilities is not None:
+  if render_requirements is None:
+   raise ValueError("render_requirements_required_for_capability_backend")
+  require_compatible_backend(capabilities,render_requirements)
  specs=_attach_references(apply_continuity(story),reference_registry,bool(getattr(capabilities,"supports_character_reference",False)))
  manager=ShotJobManager(root,max_attempts=max_attempts,**({"sleep":sleep} if sleep else {}),**({"backoff":backoff} if backoff else {}))
  outputs=[]
