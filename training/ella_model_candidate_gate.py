@@ -94,6 +94,7 @@ def evaluate(report: dict[str,Any]) -> dict[str,Any]:
     return {
       "tool":"ella-model-candidate-gate","version":"1.1.0",
       "hardware":cards,
+      "precision_probe":report.get("precision_probe",{}),
       "candidate_order":["ltx_video_2b_finetrainers","ltx_video_trainer_official_low_vram","cogvideox_2b","wan22_ti2v_5b","ltx25_22b"],
       "candidates":candidates,
       "selected_for_next_research_step":"ltx_video_2b_finetrainers",
