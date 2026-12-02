@@ -2,9 +2,9 @@
 
 ## تصحيح تقني مهم
 
-مسار `layerwise_upcasting` في Finetrainers لا يعني تنفيذ ضرب المصفوفات باستخدام أنوية FP8 الأصلية. يصف المشروع تخزين أوزان المحوّل بصيغة FP8 ثم تنفيذ الحساب بدقة `transformer_dtype`، وقيمتها الافتراضية BF16. على T4 يجب اختبار إعداد FP16 صراحةً، لأن دعم BF16/FP8 الأصلي غير متوفر على هذه البطاقة.
+راجعت كود Finetrainers عند المرجع الثابت `v0.2.0` (commit `358b616f504359458df2c56e4696959c22e00926`). مسار `layerwise_upcasting` لا يعني تنفيذ ضرب المصفوفات باستخدام أنوية FP8 الأصلية: يخزّن أوزان المحوّل بصيغة FP8 ثم ينفّذ الحساب بدقة `transformer_dtype`، والافتراضي BF16. كما أن إعدادات LTX نفسها تجعل `text_encoder_dtype` و`transformer_dtype` و`vae_dtype` كلها BF16 افتراضياً. على T4 يجب ضبط الأنواع الثلاثة إلى FP16، مع `--layerwise_upcasting_modules transformer`، ثم اختبار المسار فعلياً.
 
-الكود في Finetrainers يستدعي `diffusers.hooks.apply_layerwise_casting` قبل إضافة LoRA، ثم يضيف محولات LoRA القابلة للتدريب. لذلك أضفنا في Ella اختباراً صغيراً يستدعي نفس hook، ويستخدم FP16 للحساب مع adapter قابل للتدريب. نجاحه لا يثبت أن محوّل LTX الكامل أو optimizer أو preprocessing سيعمل ضمن ذاكرة T4.
+الكود المثبّت يستدعي `diffusers.hooks.apply_layerwise_casting` على المحوّل قبل إضافة LoRA، ثم يضيف محولات LoRA القابلة للتدريب. لذلك أضفنا في Ella اختباراً صغيراً يستدعي نفس hook، ويستخدم FP16 للحساب مع adapter قابل للتدريب. نجاحه لا يثبت أن محوّل LTX الكامل أو text encoder أو VAE أو optimizer أو preprocessing سيعمل ضمن ذاكرة T4.
 
 ## حدود الأدلة
 
