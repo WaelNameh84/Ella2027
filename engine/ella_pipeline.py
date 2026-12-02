@@ -41,6 +41,7 @@ def render_project(story:Story,backend:VideoBackend,output_dir:str|Path,referenc
  """Render/resume shots; successful checksum-valid artifacts are never generated again."""
  story.validate(); root=Path(output_dir); (root/"shots").mkdir(parents=True,exist_ok=True)
  capabilities=getattr(backend,"capabilities",None)
+ specs=_attach_references(apply_continuity(story),reference_registry,bool(getattr(capabilities,"supports_character_reference",False)))
  if capabilities is not None:
   if render_requirements is None:
    raise ValueError("render_requirements_required_for_capability_backend")
@@ -50,7 +51,6 @@ def render_project(story:Story,backend:VideoBackend,output_dir:str|Path,referenc
   if render_requirements.duration_seconds+1e-9 < longest_shot:
    raise ValueError("render_requirements_duration_below_story_shot")
   require_compatible_backend(capabilities,render_requirements)
- specs=_attach_references(apply_continuity(story),reference_registry,bool(getattr(capabilities,"supports_character_reference",False)))
  manager=ShotJobManager(root,max_attempts=max_attempts,**({"sleep":sleep} if sleep else {}),**({"backoff":backoff} if backoff else {}))
  outputs=[]
  for spec in specs:
