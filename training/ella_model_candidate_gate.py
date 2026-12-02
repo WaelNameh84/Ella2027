@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
 """Offline hardware/model gate for candidate video LoRA training. Never downloads or trains."""
 from __future__ import annotations
-import argparse, json, math
+import argparse, json
 from pathlib import Path
 from typing import Any
 
 CANDIDATES = {
  "ltx_video_2b_finetrainers": {
-  "family":"LTX-Video legacy v0.9.x, 2B development checkpoint",
-  "training_route":"Hugging Face finetrainers stable release (LTX-Video SFT LoRA)",
+  "family":"LTX-Video legacy 2B",
+  "training_route":"Pinned Hugging Face finetrainers SFT LoRA with Diffusers layerwise casting",
   "published_lora_vram_gib":5.0,
-  "published_conditions":"training-only; no validation; 49x512x768; rank 128; precomputed conditions/latents; FP8 weights; gradient checkpointing",
+  "published_conditions":"training-only; no validation; 49x512x768; rank 128; precomputed conditions/latents; FP8 weight storage; gradient checkpointing",
+  "precision_path":"Diffusers layerwise casting stores weights in FP8 and upcasts for compute using transformer_dtype. For T4, the candidate path must explicitly use FP16 compute; this is not native FP8 tensor-core compute.",
   "extra_memory_note":"precomputation may require more memory, typically under 16 GiB; T4 has about 15 GiB and may be too tight",
-  "hardware_caveat":"T4 compute capability 7.5 has no native FP8 tensor-core path; the published FP8 profile is not validated on T4. An explicitly tested emulation/FP16 path is required.",
-  "status":"research_candidate_precision_blocked"
+  "hardware_caveat":"The upstream documented test environment is A100, not T4. A tiny Diffusers hook smoke test is necessary but does not certify the full LTX transformer, optimizer, dataloader, or end-to-end trainer on T4.",
+  "status":"research_candidate_t4_smoke_required"
  },
  "ltx_video_trainer_official_low_vram": {
   "family":"LTX-Video legacy 2B",
   "training_route":"Lightricks/LTX-Video-Trainer low-VRAM config",
   "published_lora_vram_gib":24.0,
   "published_conditions":"official low-VRAM example is documented for 24GB GPUs; config uses BF16 and FP8-Quanto",
-  "hardware_caveat":"T4 has less than 24GB and does not provide native BF16/FP8 tensor-core support",
-  "status":"blocked_by_published_memory_and_precision"
+  "hardware_caveat":"T4 has less than 24GB; this published configuration is not a T4 fit",
+  "status":"blocked_by_published_memory"
  },
  "cogvideox_2b": {
   "family":"CogVideoX-2B",
@@ -49,7 +50,8 @@ CANDIDATES = {
  }
 }
 
-def evaluate(report: dict[str,Any], allow_tested_fp8_emulation: bool=False) -> dict[str,Any]:
+
+def evaluate(report: dict[str,Any]) -> dict[str,Any]:
     gpus=report.get("gpus") or []
     cards=[]
     for gpu in gpus:
@@ -64,37 +66,37 @@ def evaluate(report: dict[str,Any], allow_tested_fp8_emulation: bool=False) -> d
     ltx=candidates["ltx_video_2b_finetrainers"]
     if not cards:
         ltx["decision"]="blocked_no_cuda_gpu"
-    elif all(not x["native_fp8_tensor_cores"] for x in cards):
-        ltx["decision"]="hold_no_native_fp8_on_detected_gpu"
-        if allow_tested_fp8_emulation:
-            ltx["decision"]="eligible_for_tiny_emulation_smoke_only"
-            ltx["warning"]="This flag records an independently verified emulation path; it does not authorize full training."
     else:
-        ltx["decision"]="eligible_for_precision_and_memory_smoke_only"
+        hook_test=report.get("tests",{}).get(
+            "diffusers_layerwise_cast_fp8_storage_fp16_compute_backward",{})
+        if hook_test.get("ok") is True:
+            ltx["decision"]="tiny_diffusers_layerwise_cast_smoke_pass__full_ltx_trainer_uncertified"
+        else:
+            ltx["decision"]="t4_layerwise_cast_smoke_required"
     official=candidates["ltx_video_trainer_official_low_vram"]
     if not cards or any((x.get("vram_total_gib") or 0)<24 for x in cards):
         official["decision"]="blocked_vram_below_24_gib"
     else:
         official["decision"]="precision_and_backend_validation_required"
     return {
-      "tool":"ella-model-candidate-gate","version":"1.0.0",
+      "tool":"ella-model-candidate-gate","version":"1.1.0",
       "hardware":cards,
       "candidate_order":["ltx_video_2b_finetrainers","ltx_video_trainer_official_low_vram","cogvideox_2b","wan22_ti2v_5b","ltx25_22b"],
       "candidates":candidates,
       "selected_for_next_research_step":"ltx_video_2b_finetrainers",
       "overall_decision":"NO_MODEL_DOWNLOAD_OR_TRAINING_AUTHORIZED",
-      "reason":"The only low-memory published LTX-Video LoRA figure is conditional on FP8, precomputation and no validation; it is not proven on T4 CC 7.5. Verify the exact emulation/FP16 path and memory before downloading any weights.",
+      "reason":"The 5GB figure is conditional and upstream hardware evidence is A100-based. T4 may store weights in FP8 and compute in FP16 through Diffusers layerwise casting, but the exact hook and then the full LTX trainer must be tested before any weights or training.",
       "weights_downloaded":False,"training_started":False
     }
+
 
 def main() -> None:
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--hardware-report",type=Path,required=True)
     ap.add_argument("--output",type=Path,default=Path("ella_model_candidate_gate.json"))
-    ap.add_argument("--tested-fp8-emulation",action="store_true",help="Only after a separate technical test proves the exact emulation path works.")
     args=ap.parse_args()
     report=json.loads(args.hardware_report.read_text(encoding="utf-8"))
-    result=evaluate(report,args.tested_fp8_emulation)
+    result=evaluate(report)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result,ensure_ascii=False,indent=2))
