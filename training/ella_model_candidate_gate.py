@@ -94,8 +94,13 @@ def main() -> None:
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--hardware-report",type=Path,required=True)
     ap.add_argument("--output",type=Path,default=Path("ella_model_candidate_gate.json"))
+    ap.add_argument("--precision-report",type=Path,help="Optional output from ella_t4_precision_probe.py")
     args=ap.parse_args()
     report=json.loads(args.hardware_report.read_text(encoding="utf-8"))
+    if args.precision_report and args.precision_report.is_file():
+        precision=json.loads(args.precision_report.read_text(encoding="utf-8"))
+        report["tests"]=precision.get("tests",{})
+        report["precision_probe_decision"]=precision.get("decision")
     result=evaluate(report)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
