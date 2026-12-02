@@ -81,6 +81,22 @@ class RenderContractTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"native_audio_not_supported"):
                 render_project(story_from_dict(SAMPLE),Capable(),d,render_requirements=requirements)
 
+    def test_capability_backend_rejects_story_fps_mismatch(self):
+        class Capable(FakeBackend):
+            capabilities=BackendCapabilities(backend_id="test",supports_text_to_video=True,supported_fps=(8,24))
+        requirements=RenderRequirements(width=832,height=480,duration_seconds=5,fps=8)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(ValueError,"fps_must_match_story_fps"):
+                render_project(story_from_dict(SAMPLE),Capable(),d,render_requirements=requirements)
+
+    def test_capability_backend_rejects_duration_shorter_than_story_shot(self):
+        class Capable(FakeBackend):
+            capabilities=BackendCapabilities(backend_id="test",supports_text_to_video=True,supported_fps=(24,))
+        requirements=RenderRequirements(width=832,height=480,duration_seconds=4,fps=24)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(ValueError,"duration_below_story_shot"):
+                render_project(story_from_dict(SAMPLE),Capable(),d,render_requirements=requirements)
+
     def test_capability_backend_accepts_matching_requirements(self):
         class Capable(FakeBackend):
             capabilities=BackendCapabilities(backend_id="test",supports_text_to_video=True,
