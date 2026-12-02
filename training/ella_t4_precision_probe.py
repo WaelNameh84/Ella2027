@@ -66,7 +66,7 @@ def run_probe() -> dict:
         apply_layerwise_casting(base,storage_dtype=torch.float8_e4m3fn,
             compute_dtype=torch.float16,skip_modules_pattern=[],non_blocking=True)
         base=base.to(device)
-        adapter=torch.nn.Linear(256,128,bias=False).to(device)
+        adapter=torch.nn.Linear(256,128,bias=False).to(device=device,dtype=torch.float16)
         sample=torch.randn((8,256),device=device,dtype=torch.float16,requires_grad=True)
         output=base(sample)+adapter(sample)
         loss=output.float().square().mean(); loss.backward(); torch.cuda.synchronize()
