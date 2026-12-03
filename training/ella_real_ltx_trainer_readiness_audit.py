@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 from pathlib import Path
 
 FINETRAINERS_DIR = Path("/kaggle/working/ella-finetrainers-v0.2.0")
@@ -172,6 +173,7 @@ def main():
     except Exception as exc:
         out["decision"] = "BLOCKED_TRAINER_READINESS_AUDIT"
         out["error"] = f"{type(exc).__name__}: {exc}"
+        out["traceback"] = traceback.format_exc()
     finally:
         REPORT.parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
