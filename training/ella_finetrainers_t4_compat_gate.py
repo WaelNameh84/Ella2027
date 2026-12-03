@@ -158,7 +158,8 @@ def run(output: Path) -> dict:
         torch.cuda.synchronize()
         test={"ok":True,"steps":2,"trainable_parameter_count":sum(z.numel() for z in trainable),
               "losses_finite":all(__import__("math").isfinite(x) for x in losses),
-              "diffusers_layerwise_casting_api_imported":False,\n              "diffusers_layerwise_casting_tested":False,
+              "diffusers_layerwise_casting_api_imported":False,
+              "diffusers_layerwise_casting_tested":False,
               "fp8_storage_cast_applied":False,
               "precision":"FP16 frozen base and activations; FP32 trainable LoRA adapters and loss accumulation",
               "gradient_report":gradient_report,
