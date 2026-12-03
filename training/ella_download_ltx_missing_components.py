@@ -98,7 +98,7 @@ def main():
 
         vae_ok = (
             (COMPONENT_ROOT / "vae" / "config.json").is_file()
-            and (ROOT / "vae" / "diffusion_pytorch_model.safetensors").is_file()
+            and (COMPONENT_ROOT / "vae" / "diffusion_pytorch_model.safetensors").is_file()
         )
         tokenizer_files = [
             "added_tokens.json", "special_tokens_map.json",
@@ -106,17 +106,17 @@ def main():
         ]
         tokenizer_missing = [
             name for name in tokenizer_files
-            if not (COMPONENT_COMPONENT_ROOT / "tokenizer" / name).is_file()
+            if not (COMPONENT_ROOT / "tokenizer" / name).is_file()
         ]
         te_index_path = COMPONENT_ROOT / "text_encoder" / "model.safetensors.index.json"
-        te_config_ok = (ROOT / "text_encoder" / "config.json").is_file()
+        te_config_ok = (COMPONENT_ROOT / "text_encoder" / "config.json").is_file()
         te_missing = []
         if te_index_path.is_file():
             te_index = json.loads(te_index_path.read_text(encoding="utf-8"))
             te_shards = sorted(set(te_index.get("weight_map", {}).values()))
             te_missing = [
                 name for name in te_shards
-                if not (ROOT / "text_encoder" / name).is_file()
+                if not (COMPONENT_ROOT / "text_encoder" / name).is_file()
             ]
         else:
             te_shards = []
