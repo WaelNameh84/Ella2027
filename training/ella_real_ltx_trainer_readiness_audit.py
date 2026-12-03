@@ -167,9 +167,10 @@ def main():
         )
         out["training_backend_certified"] = False
         out["scope"] = (
-            "Imports pinned SFTTrainer, resolves the LTX LoRA model specification, "
-            "constructs the lightweight specification object, and checks local component "
-            "directories plus approved video files. No model component loader is called."
+            "Imports pinned SFTTrainer, verifies the LTX LoRA model-spec registry, "
+            "loads only the existing local transformer config through Diffusers, and "
+            "checks local component directories plus approved video files. No model "
+            "weights or other model components are loaded."
         )
     except Exception as exc:
         out["decision"] = "BLOCKED_TRAINER_READINESS_AUDIT"
