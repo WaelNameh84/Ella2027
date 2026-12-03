@@ -113,7 +113,7 @@ def run(output: Path) -> dict:
         base=TinyBlock().to(device="cuda",dtype=torch.float16)
         for z in base.parameters(): z.requires_grad_(False)
         model=get_peft_model(base,LoraConfig(r=4,lora_alpha=4,target_modules=["to_q"],
-                                  lora_dropout=0.0,bias="none"))
+                                  lora_dropout=0.0,bias="none"),autocast_adapter_dtype=False)
         trainable=[z for z in model.parameters() if z.requires_grad]
         if not trainable: raise RuntimeError("PEFT produced no trainable adapter parameters")
         if not all(z.dtype == torch.float16 for z in trainable):
