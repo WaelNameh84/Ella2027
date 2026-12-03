@@ -33,7 +33,7 @@ def render(job: dict) -> Path:
     frames = max(8, min(32, seconds * 8))
     output = OUT / f"ella_{job['id']}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
-           "--frames", str(frames), "--steps", "8",
+           "--frames", str(frames), "--steps", "16",
            "--width", "512", "--height", "512", "--fps", "8",
            "--output", str(output)]
     subprocess.run(cmd, check=True)
