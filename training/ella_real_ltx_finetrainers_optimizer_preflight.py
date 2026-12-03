@@ -16,9 +16,11 @@ from types import SimpleNamespace
 # this preflight never logs or publishes anything. Provide a strict offline stub
 # only when wandb is absent; any attempted logging call fails loudly.
 import importlib.util
+import importlib.machinery
 import types
 if importlib.util.find_spec("wandb") is None:
     _wandb_stub = types.ModuleType("wandb")
+    _wandb_stub.__spec__ = importlib.machinery.ModuleSpec("wandb", loader=None)
     _wandb_stub.run = SimpleNamespace(url=None)
     def _wandb_disabled(*args, **kwargs):
         raise RuntimeError("wandb is disabled in this offline preflight.")
