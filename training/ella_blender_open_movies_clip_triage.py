@@ -39,7 +39,6 @@ def percentile_rank(values, value):
 
 
 def main():
-    import cv2
     import numpy as np
 
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
@@ -89,20 +88,25 @@ def main():
 
             brightness = float(clip.mean()) / 255.0
             contrast = float(clip.std()) / 255.0
-            blur_values = [float(cv2.Laplacian(f, cv2.CV_64F).var()) for f in clip]
+            blur_values = []
+            for f in clip:
+                x = f.astype(np.float32)
+                padded = np.pad(x, 1, mode="edge")
+                lap = padded[:-2,1:-1] + padded[2:,1:-1] + padded[1:-1,:-2] + padded[1:-1,2:] - 4.0*x
+                blur_values.append(float(lap.var()))
             sharpness = float(np.mean(blur_values))
             diffs = [
-                float(cv2.absdiff(clip[j-1], clip[j]).mean()) / 255.0
+                float(np.abs(clip[j-1].astype(np.int16) - clip[j].astype(np.int16)).mean()) / 255.0
                 for j in range(1, len(clip))
             ]
             frame_change = float(np.mean(diffs)) if diffs else 0.0
             cut_count = 0
             previous_hist = None
             for f in clip:
-                hist = cv2.calcHist([f], [0], None, [32], [0, 256]).flatten()
+                hist = np.histogram(f, bins=32, range=(0, 256))[0].astype(np.float64)
                 hist = hist / max(float(hist.sum()), 1.0)
                 if previous_hist is not None:
-                    d = cv2.compareHist(previous_hist.astype("float32"), hist.astype("float32"), cv2.HISTCMP_BHATTACHARYYA)
+                    d = float(np.sqrt(max(0.0, 1.0 - float(np.sqrt(previous_hist * hist).sum()))))
                     if d >= 0.45:
                         cut_count += 1
                 previous_hist = hist
