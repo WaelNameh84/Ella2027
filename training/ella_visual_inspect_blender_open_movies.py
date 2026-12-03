@@ -92,7 +92,7 @@ def main():
             "contact_sheet_frames": len(selected),
             "mean_adjacent_sample_pixel_difference_0_to_1": round(sum(diffs)/len(diffs),4) if diffs else None,
             "max_adjacent_sample_pixel_difference_0_to_1": max(diffs) if diffs else None,
-            "contact_sheet": str(contact_sheet),
+            "contact_sheet": str(sheet_path),
             "interpretation": "Difference is a coarse visual-change proxy across 30-second samples; it is not motion estimation or a training-quality score."
         })
 
