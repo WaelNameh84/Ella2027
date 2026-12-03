@@ -74,6 +74,15 @@ def main() -> None:
         ],
     )
 
+    # The base model advertises optional safety components that this
+    # AnimateDiff pipeline does not use. Remove them from the local index,
+    # preventing Transformers from looking for a missing preprocessor config.
+    model_index_path = Path(base_dir) / "model_index.json"
+    model_index = json.loads(model_index_path.read_text(encoding="utf-8"))
+    for optional_component in ("feature_extractor", "safety_checker"):
+        model_index.pop(optional_component, None)
+    model_index_path.write_text(json.dumps(model_index, indent=2), encoding="utf-8")
+
     adapter = MotionAdapter.from_pretrained(
         MOTION_ADAPTER,
         torch_dtype=torch.float16,
@@ -88,8 +97,7 @@ def main() -> None:
         torch_dtype=torch.float16,
         variant="fp16",
         use_safetensors=True,
-        safety_checker=None,
-        requires_safety_checker=False,
+        local_files_only=True,
     )
     pipe.scheduler = DDIMScheduler.from_config(
         pipe.scheduler.config,
@@ -144,6 +152,7 @@ def main() -> None:
         "elapsed_seconds_including_downloads_and_load": elapsed,
         "output_mp4": str(OUT),
         "output_bytes": OUT.stat().st_size,
+        "loader_fix": "Optional safety-checker and feature-extractor entries were removed from the local Diffusers model index; no safety model is loaded.",
         "next_step": "Only after this inference test passes, prepare a separately gated small adapter-training experiment. Do not train the full motion module on 40 clips.",
     }
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
