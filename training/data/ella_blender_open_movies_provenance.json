@@ -1,0 +1,77 @@
+{
+  "dataset": "Blender Foundation Open Movies selected from The Studio open-movie catalog",
+  "catalog_url": "https://www.thestudio.io/freevideos/",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "attribution_requirement": "Credit Blender Foundation and the film-specific project URL listed for each film; retain license/source information and identify modifications.",
+  "films": [
+    {
+      "file": "blender_open_01.mp4",
+      "name": "Big Buck Bunny",
+      "source_url": "https://video.blender.org/download/web-videos/bf1f3fb5-b119-4f9f-9930-8e20e892b898-720.mp4",
+      "credit": "(CC) Blender Foundation | www.bigbuckbunny.org",
+      "bytes": 110916740
+    },
+    {
+      "file": "blender_open_02.mp4",
+      "name": "Sintel",
+      "source_url": "https://video.blender.org/download/web-videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
+      "credit": "(CC) Blender Foundation | durian.blender.org",
+      "bytes": 199888486
+    },
+    {
+      "file": "blender_open_03.mp4",
+      "name": "Tears of Steel",
+      "source_url": "https://video.blender.org/download/web-videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+      "credit": "(CC) Blender Foundation | mango.blender.org",
+      "bytes": 225159290
+    },
+    {
+      "file": "blender_open_04.mp4",
+      "name": "Spring",
+      "source_url": "https://video.blender.org/download/web-videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
+      "credit": "(CC) Blender Foundation | blender.org",
+      "bytes": 97446257
+    },
+    {
+      "file": "blender_open_05.mp4",
+      "name": "Agent 327: Operation Barbershop",
+      "source_url": "https://video.blender.org/download/web-videos/264ff760-803e-430e-8d81-15648e904183-804.mp4",
+      "credit": "(CC) Blender Foundation | agent327.com",
+      "bytes": 44488699
+    },
+    {
+      "file": "blender_open_06.mp4",
+      "name": "Sprite Fright",
+      "source_url": "https://video.blender.org/download/web-videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4",
+      "credit": "(CC) Blender Foundation | blender.org",
+      "bytes": 102392846
+    },
+    {
+      "file": "blender_open_07.mp4",
+      "name": "Charge",
+      "source_url": "https://video.blender.org/download/web-videos/04da454b-9893-4184-98f3-248d00625efe-1080.mp4",
+      "credit": "(CC) Blender Foundation | blender.org",
+      "bytes": 100635721
+    },
+    {
+      "file": "blender_open_08.mp4",
+      "name": "Caminandes 3: Llamigos",
+      "source_url": "https://video.blender.org/download/web-videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4",
+      "credit": "(CC) Blender Foundation | blender.org",
+      "bytes": 50940366
+    }
+  ],
+  "audit_status": {
+    "source_file_mapping": "matched_from_kaggle_manifest",
+    "license_record": "as_listed_per_film_in_source_manifest",
+    "rights_approved": false,
+    "training_approved": false,
+    "training_started": false,
+    "limitations": [
+      "This records the provenance declared in the downloaded source manifest; it is not an independent legal certification.",
+      "Check the film-specific official project pages and any third-party elements, likeness, trademark, or music rights before commercial deployment.",
+      "Dataset suitability, scene diversity, temporal motion, captions, and clip quality require separate validation."
+    ]
+  }
+}
