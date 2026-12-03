@@ -17,6 +17,26 @@ MODEL_ROOT = Path("/kaggle/working/ella_ltx_transformer_only")
 TRANSFORMER_DIR = MODEL_ROOT / "transformer"
 REPORT = Path("/kaggle/working/ella_real_ltx_trainer_readiness_audit.json")
 
+# Import the already-cloned pinned source tree directly; do not pip-install or access network.
+if str(FINETRAINERS_DIR) not in sys.path:
+    sys.path.insert(0, str(FINETRAINERS_DIR))
+
+# Finetrainers imports wandb at package-import time. Keep this audit offline:
+# provide a stub only when wandb is absent; attempted logging fails loudly.
+import importlib.util
+import importlib.machinery
+import types
+if importlib.util.find_spec("wandb") is None:
+    _wandb_stub = types.ModuleType("wandb")
+    _wandb_stub.__spec__ = importlib.machinery.ModuleSpec("wandb", loader=None)
+    _wandb_stub.run = types.SimpleNamespace(url=None)
+    def _wandb_disabled(*args, **kwargs):
+        raise RuntimeError("wandb is disabled in this offline readiness audit.")
+    _wandb_stub.init = _wandb_disabled
+    _wandb_stub.log = _wandb_disabled
+    _wandb_stub.finish = _wandb_disabled
+    sys.modules["wandb"] = _wandb_stub
+
 def exists_component(parent, name):
     p = parent / name
     return p.is_dir() and any(p.iterdir())
