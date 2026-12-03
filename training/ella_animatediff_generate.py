@@ -8,6 +8,7 @@ import argparse, json, shutil, time
 from pathlib import Path
 
 BASE_MODEL = "Lykon/dreamshaper-8"
+VAE_MODEL = "stabilityai/sd-vae-ft-mse"
 MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
 CACHE = Path("/tmp/ella_model_cache")
 DEFAULT_OUT = Path("/kaggle/working/ella_generated")
@@ -42,7 +43,7 @@ def main() -> None:
         raise SystemExit("ELLA_GENERATION_BLOCKED: this preset requires at least 10 GiB VRAM.")
 
     from huggingface_hub import snapshot_download
-    from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
+    from diffusers import AnimateDiffPipeline, AutoencoderKL, DDIMScheduler, MotionAdapter
     from diffusers.utils import export_to_video
 
     print("ELLA_LOAD_BASE_MODEL", flush=True)
@@ -65,12 +66,18 @@ def main() -> None:
         base_dir, motion_adapter=adapter, torch_dtype=torch.float16,
         variant="fp16", use_safetensors=True, local_files_only=True,
     )
-    # Keep the SD1.5 VAE in FP32: FP16 VAE decoding can produce black, washed-out,
-    # or corrupted frames on some T4/runtime combinations.
-    pipe.vae.to(dtype=torch.float32)
-    # AnimateDiff keeps denoising latents in FP16 even when the VAE weights
-    # are FP32. Cast only at the decode boundary so Conv2d inputs and VAE
-    # parameters always share the same dtype on T4.
+    # Replace the DreamShaper checkpoint's half-precision VAE with the
+    # standard full-precision SD1.5 MSE VAE. Casting FP16 weights to FP32
+    # cannot recover precision already lost in the checkpoint.
+    vae_dir = snapshot_download(
+        repo_id=VAE_MODEL, cache_dir=str(CACHE), local_files_only=True,
+        allow_patterns=["config.json", "diffusion_pytorch_model.safetensors"],
+    )
+    pipe.vae = AutoencoderKL.from_pretrained(
+        vae_dir, torch_dtype=torch.float32, use_safetensors=True,
+        local_files_only=True,
+    )
+    # AnimateDiff denoises in FP16; cast only at the VAE decode boundary.
     _original_decode_latents = pipe.decode_latents
     def _decode_latents_fp32(latents, decode_chunk_size=None):
         latents = latents.to(dtype=pipe.vae.post_quant_conv.weight.dtype)
@@ -145,7 +152,7 @@ def main() -> None:
         "prompt_used": prompt_used, "clip_token_limit": clip_limit,
         "frames": args.frames, "resolution": f"{args.width}x{args.height}",
         "steps": args.steps, "fps": args.fps, "seed": args.seed,
-        "vae_dtype": "float32", "frame_validation_mean_std": round(mean_std, 2),
+        "vae_model": VAE_MODEL, "vae_dtype": "float32", "frame_validation_mean_std": round(mean_std, 2),
         "frame_validation_min_range": min_range,
         "elapsed_seconds": round(time.time() - started, 2),
         "output_mp4": str(args.output), "output_bytes": args.output.stat().st_size,
