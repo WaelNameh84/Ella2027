@@ -15,15 +15,27 @@ def cmd(args, cwd=None, timeout=180):
         return {"returncode": -1, "error": f"{type(e).__name__}: {e}"}
 
 def run(output: Path) -> dict:
-    r = {"tool":"ella-finetrainers-t4-compat-gate","version":"1.1.0",
+    r = {"tool":"ella-finetrainers-t4-compat-gate","version":"1.2.0",
          "pinned_release":"v0.2.0","pinned_commit":PIN,
          "weights_downloaded":False,"base_model_loaded":False,
          "model_training_started":False,"trainer_backend_certified":False,
          "synthetic_optimizer_step_executed":False,"checks":{}}
     r["python"] = platform.python_version()
+    # Refuse the Kaggle base runtime: this gate must run in the isolated
+    # Python 3.10.14 / PyTorch 2.5.1+cu124 environment.
+    if not platform.python_version().startswith("3.10."):
+        r["decision"] = "BLOCKED_WRONG_PYTHON_RUNTIME"
+        r["required_runtime"] = "Python 3.10.14 with PyTorch 2.5.1+cu124"
+        r["next_gate"] = "Run this script with /kaggle/working/ella-python310/bin/python; do not install packages into the Kaggle base runtime."
+        return r
     try:
         import torch
         r["torch"] = torch.__version__
+        if not torch.__version__.startswith("2.5.1"):
+            r["decision"] = "BLOCKED_WRONG_TORCH_RUNTIME"
+            r["required_torch"] = "2.5.1+cu124"
+            r["next_gate"] = "Use the isolated Python 3.10 environment with the pinned PyTorch 2.5.1+cu124 stack."
+            return r
         r["cuda_available"] = bool(torch.cuda.is_available())
         if not torch.cuda.is_available():
             r["decision"]="BLOCKED_NO_CUDA"; return r
@@ -103,7 +115,6 @@ def run(output: Path) -> dict:
     # This synthetic test does NOT certify the full LTX trainer or memory fit.
     test={"ok":False,"scope":"synthetic FP16 linear module only; not full LTX architecture"}
     try:
-        from diffusers.hooks import apply_layerwise_casting
         from peft import LoraConfig, get_peft_model
         from torch import nn
         class TinyBlock(nn.Module):
@@ -147,12 +158,12 @@ def run(output: Path) -> dict:
         torch.cuda.synchronize()
         test={"ok":True,"steps":2,"trainable_parameter_count":sum(z.numel() for z in trainable),
               "losses_finite":all(__import__("math").isfinite(x) for x in losses),
-              "diffusers_layerwise_casting_api_imported":True,
+              "diffusers_layerwise_casting_api_imported":False,\n              "diffusers_layerwise_casting_tested":False,
               "fp8_storage_cast_applied":False,
               "precision":"FP16 frozen base and activations; FP32 trainable LoRA adapters and loss accumulation",
               "gradient_report":gradient_report,
               "peak_allocated_vram_gib":round(torch.cuda.max_memory_allocated(0)/1024**3,4),
-              "scope":"PEFT LoRA + AdamW with FP32 adapters over an FP16 synthetic linear module; Diffusers hook API import only; not full LTX transformer"}
+              "scope":"PEFT LoRA + AdamW with FP32 adapters over an FP16 synthetic linear module; Diffusers layerwise casting not tested; not full LTX transformer"}
         r["synthetic_optimizer_step_executed"]=True
         del model,base,opt
         torch.cuda.empty_cache()
