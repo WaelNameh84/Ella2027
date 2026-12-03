@@ -10,8 +10,8 @@ SAMPLE_SECONDS = 2.0
 MAX_SAMPLES_PER_FILM = 120
 W, H = 160, 90
 
-def run(cmd, timeout=600):
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+def run(cmd, timeout=600, text=True):
+    p = subprocess.run(cmd, capture_output=True, text=text, timeout=timeout)
     if p.returncode:
         raise RuntimeError(p.stderr[-1500:] or f"Command failed: {cmd[:4]}")
     return p.stdout
@@ -43,7 +43,7 @@ def main():
         raw = run([
             ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(video),
             "-vf", vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"
-        ], timeout=900)
+        ], timeout=900, text=False)
         frame_bytes = W * H
         count = len(raw) // frame_bytes
         if count < 2:
