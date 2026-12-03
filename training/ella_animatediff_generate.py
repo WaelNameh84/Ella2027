@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Generate a prompt-driven Ella video with the cached AnimateDiff T4 model.
+
+Inference only: no training, dataset edits, or model-weight uploads.
+"""
+from __future__ import annotations
+import argparse, json, shutil, time
+from pathlib import Path
+
+BASE_MODEL = "Lykon/dreamshaper-8"
+MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
+CACHE = Path("/tmp/ella_model_cache")
+DEFAULT_OUT = Path("/kaggle/working/ella_generated")
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--prompt", required=True, help="Describe the video shot in English.")
+    ap.add_argument("--negative", default="flicker, jitter, deformed anatomy, duplicate people, text, watermark, low quality")
+    ap.add_argument("--frames", type=int, default=16)
+    ap.add_argument("--steps", type=int, default=8)
+    ap.add_argument("--width", type=int, default=512)
+    ap.add_argument("--height", type=int, default=512)
+    ap.add_argument("--fps", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=20261203)
+    ap.add_argument("--output", type=Path, default=DEFAULT_OUT / "ella_video.mp4")
+    args = ap.parse_args()
+
+    if args.frames < 8 or args.frames > 32:
+        ap.error("--frames must be between 8 and 32 for this T4 preset")
+    if args.steps < 4 or args.steps > 20:
+        ap.error("--steps must be between 4 and 20")
+    if args.width % 8 or args.height % 8 or max(args.width, args.height) > 512:
+        ap.error("width and height must be multiples of 8 and no greater than 512 on T4")
+    if args.fps < 4 or args.fps > 24:
+        ap.error("--fps must be between 4 and 24")
+
+    import torch
+    if not torch.cuda.is_available():
+        raise SystemExit("ELLA_GENERATION_BLOCKED: Kaggle GPU is not active.")
+    gpu = torch.cuda.get_device_properties(0)
+    if gpu.total_memory < 10 * 1024**3:
+        raise SystemExit("ELLA_GENERATION_BLOCKED: this preset requires at least 10 GiB VRAM.")
+
+    from huggingface_hub import snapshot_download
+    from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
+    from diffusers.utils import export_to_video
+
+    base_dir = snapshot_download(
+        repo_id=BASE_MODEL, cache_dir=str(CACHE), local_files_only=True,
+        allow_patterns=[
+            "model_index.json", "scheduler/*", "tokenizer/*",
+            "text_encoder/config.json", "text_encoder/model.fp16.safetensors",
+            "unet/config.json", "unet/diffusion_pytorch_model.fp16.safetensors",
+            "vae/config.json", "vae/diffusion_pytorch_model.fp16.safetensors",
+        ],
+    )
+    adapter = MotionAdapter.from_pretrained(
+        MOTION_ADAPTER, torch_dtype=torch.float16, variant="fp16",
+        use_safetensors=True, cache_dir=str(CACHE), local_files_only=True,
+    )
+    pipe = AnimateDiffPipeline.from_pretrained(
+        base_dir, motion_adapter=adapter, torch_dtype=torch.float16,
+        variant="fp16", use_safetensors=True, local_files_only=True,
+    )
+    pipe.scheduler = DDIMScheduler.from_config(
+        pipe.scheduler.config, clip_sample=False, beta_schedule="linear",
+        timestep_spacing="linspace", steps_offset=1,
+    )
+    pipe.enable_vae_slicing()
+    pipe.enable_vae_tiling()
+    pipe.enable_model_cpu_offload()
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    with torch.inference_mode():
+        result = pipe(
+            prompt=args.prompt, negative_prompt=args.negative,
+            num_frames=args.frames, height=args.height, width=args.width,
+            num_inference_steps=args.steps, guidance_scale=5.0,
+            generator=torch.Generator(device="cpu").manual_seed(args.seed),
+        )
+    export_to_video(result.frames[0], str(args.output), fps=args.fps)
+    if not args.output.is_file() or args.output.stat().st_size < 10_000:
+        raise SystemExit("ELLA_GENERATION_FAILED: MP4 output missing or too small.")
+    report = {
+        "status": "video_generated", "training_started": False,
+        "gpu": gpu.name, "base_model": BASE_MODEL,
+        "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
+        "frames": args.frames, "resolution": f"{args.width}x{args.height}",
+        "steps": args.steps, "fps": args.fps, "seed": args.seed,
+        "elapsed_seconds": round(time.time() - started, 2),
+        "output_mp4": str(args.output), "output_bytes": args.output.stat().st_size,
+    }
+    report_path = args.output.with_suffix(".json")
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    print("VIDEO:", args.output)
+    print("REPORT:", report_path)
+
+if __name__ == "__main__":
+    main()
