@@ -61,8 +61,13 @@ def image_stats(path: Path) -> tuple[np.ndarray, float]:
         a = np.asarray(im, dtype=np.float32)
     gx = np.abs(np.diff(a, axis=1))
     gy = np.abs(np.diff(a, axis=0))
-    # Align horizontal and vertical gradients on the same interior pixels.
-    edge_strength = gx[:-1, :] + gy[:, :-1]
+    # Gradient arrays differ by one row/column. Crop BOTH to their
+    # shared height/width before combining; this avoids NumPy broadcast errors.
+    common_h = min(gx.shape[0], gy.shape[0])
+    common_w = min(gx.shape[1], gy.shape[1])
+    gx_aligned = gx[:common_h, :common_w]
+    gy_aligned = gy[:common_h, :common_w]
+    edge_strength = gx_aligned + gy_aligned
     edge_ratio = float((edge_strength > 45).mean())
     return a, edge_ratio
 
