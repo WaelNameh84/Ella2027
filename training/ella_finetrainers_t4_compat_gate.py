@@ -42,7 +42,10 @@ def run(output: Path) -> dict:
     src=Path(os.environ.get("ELLA_FINETRAINERS_SRC","/content/ella_work/finetrainers-v0.2.0"))
     src.parent.mkdir(parents=True,exist_ok=True)
     if not (src/".git").exists():
-        if src.exists(): shutil.rmtree(src)
+        if src.exists():
+            r["checks"]["source_checkout"]={"ok":False,"error":f"Path exists but is not a Git checkout; preserved without deletion: {src}"}
+            r["decision"]="BLOCKED_SOURCE_PATH_EXISTS_NOT_GIT"
+            return r
         q=cmd(["git","init",str(src)])
         if q["returncode"]!=0:
             r["checks"]["source_checkout"]=q; r["decision"]="BLOCKED_GIT_INIT"; return r
