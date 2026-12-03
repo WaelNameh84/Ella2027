@@ -12,6 +12,21 @@ import traceback
 from pathlib import Path
 from types import SimpleNamespace
 
+# Finetrainers imports wandb at package-import time through utils.hub, although
+# this preflight never logs or publishes anything. Provide a strict offline stub
+# only when wandb is absent; any attempted logging call fails loudly.
+import importlib.util
+import types
+if importlib.util.find_spec("wandb") is None:
+    _wandb_stub = types.ModuleType("wandb")
+    _wandb_stub.run = SimpleNamespace(url=None)
+    def _wandb_disabled(*args, **kwargs):
+        raise RuntimeError("wandb is disabled in this offline preflight.")
+    _wandb_stub.init = _wandb_disabled
+    _wandb_stub.log = _wandb_disabled
+    _wandb_stub.finish = _wandb_disabled
+    sys.modules["wandb"] = _wandb_stub
+
 FINETRAINERS_DIR = Path("/kaggle/working/ella-finetrainers-v0.2.0")
 EXPECTED_FINETRAINERS_COMMIT = "358b616f504359458df2c56e4696959c22e00926"
 MODEL_DIR = Path("/kaggle/working/ella_ltx_transformer_only/transformer")
