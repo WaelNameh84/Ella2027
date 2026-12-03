@@ -45,6 +45,7 @@ def main() -> None:
     from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
     from diffusers.utils import export_to_video
 
+    print("ELLA_LOAD_BASE_MODEL", flush=True)
     base_dir = snapshot_download(
         repo_id=BASE_MODEL, cache_dir=str(CACHE), local_files_only=True,
         allow_patterns=[
@@ -54,10 +55,12 @@ def main() -> None:
             "vae/config.json", "vae/diffusion_pytorch_model.fp16.safetensors",
         ],
     )
+    print("ELLA_LOAD_MOTION_ADAPTER", flush=True)
     adapter = MotionAdapter.from_pretrained(
         MOTION_ADAPTER, torch_dtype=torch.float16, variant="fp16",
         use_safetensors=True, cache_dir=str(CACHE), local_files_only=True,
     )
+    print("ELLA_BUILD_PIPELINE", flush=True)
     pipe = AnimateDiffPipeline.from_pretrained(
         base_dir, motion_adapter=adapter, torch_dtype=torch.float16,
         variant="fp16", use_safetensors=True, local_files_only=True,
@@ -69,6 +72,7 @@ def main() -> None:
     pipe.enable_vae_slicing()
     pipe.enable_vae_tiling()
     pipe.enable_model_cpu_offload()
+    print("ELLA_PIPELINE_READY", flush=True)
 
     # CLIP in Stable Diffusion 1.5 accepts at most 77 tokens. App-generated
     # scene descriptions can be much longer; truncate explicitly before
@@ -92,6 +96,7 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
+    print(f"ELLA_INFERENCE_START frames={args.frames} steps={args.steps} resolution={args.width}x{args.height}", flush=True)
     with torch.inference_mode():
         result = pipe(
             prompt=prompt_used, negative_prompt=negative_used,
@@ -99,6 +104,7 @@ def main() -> None:
             num_inference_steps=args.steps, guidance_scale=6.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
         )
+    print("ELLA_INFERENCE_DONE; exporting MP4", flush=True)
     export_to_video(result.frames[0], str(args.output), fps=args.fps)
     if not args.output.is_file() or args.output.stat().st_size < 10_000:
         raise SystemExit("ELLA_GENERATION_FAILED: MP4 output missing or too small.")
