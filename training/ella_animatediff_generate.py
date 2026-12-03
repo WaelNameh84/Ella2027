@@ -68,7 +68,15 @@ def main() -> None:
     # Keep the SD1.5 VAE in FP32: FP16 VAE decoding can produce black, washed-out,
     # or corrupted frames on some T4/runtime combinations.
     pipe.vae.to(dtype=torch.float32)
-    print("ELLA_VAE_FP32_ENABLED", flush=True)
+    # AnimateDiff keeps denoising latents in FP16 even when the VAE weights
+    # are FP32. Cast only at the decode boundary so Conv2d inputs and VAE
+    # parameters always share the same dtype on T4.
+    _original_decode_latents = pipe.decode_latents
+    def _decode_latents_fp32(latents, decode_chunk_size=None):
+        latents = latents.to(dtype=pipe.vae.post_quant_conv.weight.dtype)
+        return _original_decode_latents(latents, decode_chunk_size)
+    pipe.decode_latents = _decode_latents_fp32
+    print("ELLA_VAE_FP32_ENABLED decode_latents_cast=fp32", flush=True)
     pipe.scheduler = DDIMScheduler.from_config(
         pipe.scheduler.config, clip_sample=False, beta_schedule="linear",
         timestep_spacing="linspace", steps_offset=1,
