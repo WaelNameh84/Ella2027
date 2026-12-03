@@ -25,20 +25,31 @@ def request(method: str, path: str, **kwargs):
     response.raise_for_status()
     return response.json()
 
-def render(job: dict) -> Path:
+def render(job: dict, job_id: str, lease: str) -> Path:
     prompt = str(job.get("prompt") or "").strip()
     if not prompt:
         raise RuntimeError("Render returned an empty scene prompt.")
     seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
     frames = max(8, min(32, seconds * 8))
-    output = OUT / f"ella_{job['id']}.mp4"
+    output = OUT / f"ella_{job_id}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
            "--frames", str(frames), "--steps", "16",
            "--width", "512", "--height", "512", "--fps", "8",
            "--output", str(output)]
-    subprocess.run(cmd, check=True)
+    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=16 size=512x512", flush=True)
+    process = subprocess.Popen(cmd, cwd=str(REPO))
+    last_heartbeat = time.monotonic()
+    while process.poll() is None:
+        time.sleep(20)
+        if time.monotonic() - last_heartbeat >= 60:
+            request("POST", f"/kaggle-worker/{job_id}/heartbeat", json={"leaseToken": lease})
+            print(f"ELLA_HEARTBEAT job={job_id}", flush=True)
+            last_heartbeat = time.monotonic()
+    if process.returncode != 0:
+        raise RuntimeError(f"AnimateDiff generator exited with code {process.returncode}.")
     if not output.is_file() or output.stat().st_size < 10_000:
         raise RuntimeError("AnimateDiff did not produce a valid MP4.")
+    print(f"ELLA_RENDER_DONE job={job_id} bytes={output.stat().st_size}", flush=True)
     return output
 
 def upload_video(upload: dict, video: Path) -> str:
@@ -66,28 +77,46 @@ def main():
     health = request("GET", "/kaggle-worker/health")
     print("ELLA_WORKER_HEALTH", json.dumps(health), flush=True)
     print("AnimateDiff worker online. Keep this Kaggle cell running.", flush=True)
+    idle_cycles = 0
     while True:
+        job = None
+        job_id = ""
+        lease = ""
         try:
             payload = request("POST", "/kaggle-worker/claim", json={})
             job = payload.get("job")
             if not job:
+                idle_cycles += 1
+                if idle_cycles % 4 == 0:
+                    print("ELLA_WAITING_FOR_ANIMATEDIFF_JOB", flush=True)
                 time.sleep(8)
                 continue
+            idle_cycles = 0
             job_id = job["id"]
             lease = job["leaseToken"]
             print("CLAIMED", job_id, flush=True)
-            video = render(job)
-            video_url = upload_video(job["upload"], video)
-            request("POST", f"/kaggle-worker/{job_id}/complete", json={
-                "leaseToken": lease, "videoUrl": video_url, "bytes": video.stat().st_size
-            })
-            print("ELLA_VIDEO_SAVED", job_id, video_url, flush=True)
+            try:
+                video = render(job, job_id, lease)
+                video_url = upload_video(job["upload"], video)
+                request("POST", f"/kaggle-worker/{job_id}/complete", json={
+                    "leaseToken": lease, "videoUrl": video_url, "bytes": video.stat().st_size
+                })
+                print("ELLA_VIDEO_SAVED", job_id, video_url, flush=True)
+            except Exception as job_exc:
+                message = str(job_exc)[:800]
+                print("WORKER_JOB_ERROR", message, flush=True)
+                try:
+                    request("POST", f"/kaggle-worker/{job_id}/fail",
+                            json={"leaseToken": lease, "error": message})
+                    print("ELLA_JOB_MARKED_FAILED", job_id, flush=True)
+                except Exception as fail_exc:
+                    print("WORKER_FAIL_REPORT_ERROR", str(fail_exc)[:500], flush=True)
         except requests.HTTPError as exc:
             body = exc.response.text[:1200] if exc.response is not None else str(exc)
             print("WORKER_HTTP_ERROR", body, flush=True)
             time.sleep(12)
         except Exception as exc:
-            print("WORKER_JOB_ERROR", str(exc)[:1200], flush=True)
+            print("WORKER_LOOP_ERROR", str(exc)[:1200], flush=True)
             time.sleep(8)
 
 if __name__ == "__main__":
