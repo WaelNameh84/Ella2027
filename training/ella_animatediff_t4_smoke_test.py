@@ -16,7 +16,7 @@ from pathlib import Path
 BASE_MODEL = "Lykon/dreamshaper-8"
 MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
 ROOT = Path("/kaggle/working/ella_animatediff_test")
-CACHE = Path("/kaggle/working/ella_model_cache")
+CACHE = Path("/tmp/ella_model_cache")
 OUT = ROOT / "ella_animatediff_t4_smoke_test.mp4"
 REPORT = ROOT / "ella_animatediff_t4_smoke_test.json"
 
@@ -41,10 +41,19 @@ def main() -> None:
         fail(f"GPU VRAM is below 10 GiB: {total_vram / 1024**3:.2f} GiB.")
 
     ROOT.mkdir(parents=True, exist_ok=True)
+
+    # Store multi-GB weights on Kaggle temporary storage, not working quota.
+    old_cache = Path("/kaggle/working/ella_model_cache")
+    if old_cache.exists() and not CACHE.exists():
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        print("Moving existing model cache to /tmp to free working storage...")
+        shutil.move(str(old_cache), str(CACHE))
     CACHE.mkdir(parents=True, exist_ok=True)
-    free_disk = disk_free_gib(Path("/kaggle/working"))
-    if free_disk < 4.8:
-        fail(f"Only {free_disk:.2f} GiB free on /kaggle/working; need at least 4.8 GiB before model downloads.")
+
+    free_disk = disk_free_gib(Path("/tmp"))
+    if free_disk < 8.0:
+        fail(f"Only {free_disk:.2f} GiB free on /tmp; need at least 8 GiB for model cache and temporary files.")
+    print(f"Model-cache volume free: {free_disk:.2f} GiB (/tmp)")
 
     try:
         from huggingface_hub import snapshot_download
