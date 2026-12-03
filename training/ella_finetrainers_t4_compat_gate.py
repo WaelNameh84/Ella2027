@@ -112,32 +112,47 @@ def run(output: Path) -> dict:
             def forward(self,x): return self.to_q(x)
         base=TinyBlock().to(device="cuda",dtype=torch.float16)
         for z in base.parameters(): z.requires_grad_(False)
+        # PEFT's default autocast_adapter_dtype=True keeps trainable LoRA weights in FP32.
+        # FP16 LoRA parameters with AdamW's default epsilon can underflow and produce NaNs on T4.
         model=get_peft_model(base,LoraConfig(r=4,lora_alpha=4,target_modules=["to_q"],
-                                  lora_dropout=0.0,bias="none"),autocast_adapter_dtype=False)
+                                  lora_dropout=0.0,bias="none"))
         trainable=[z for z in model.parameters() if z.requires_grad]
         if not trainable: raise RuntimeError("PEFT produced no trainable adapter parameters")
-        if not all(z.dtype == torch.float16 for z in trainable):
-            raise RuntimeError("LoRA adapter parameters are not FP16")
-        opt=torch.optim.AdamW(trainable,lr=1e-4)
+        bad_dtypes=[str(z.dtype) for z in trainable if z.dtype != torch.float32]
+        if bad_dtypes:
+            raise RuntimeError(f"LoRA adapters must remain FP32 for stable AdamW updates; got {bad_dtypes}")
+        opt=torch.optim.AdamW(trainable,lr=1e-4,eps=1e-8)
         torch.cuda.reset_peak_memory_stats(0)
         losses=[]
-        for _ in range(2):
+        gradient_report=[]
+        for step in range(2):
             opt.zero_grad(set_to_none=True)
             x=torch.randn(2,8,256,device="cuda",dtype=torch.float16)
             y=model(x)
             loss=y.float().square().mean()
+            if not torch.isfinite(loss).item():
+                raise RuntimeError(f"Non-finite loss at step {step}: {loss.detach().item()}")
             loss.backward()
-            if not all(z.grad is not None and torch.isfinite(z.grad).all().item() for z in trainable):
-                raise RuntimeError("LoRA gradient missing or non-finite")
-            opt.step(); losses.append(float(loss.detach().item()))
+            missing=[name for name,z in model.named_parameters() if z.requires_grad and z.grad is None]
+            nonfinite=[name for name,z in model.named_parameters()
+                       if z.requires_grad and z.grad is not None and not torch.isfinite(z.grad).all().item()]
+            gradient_report.append({"step":step+1,"missing_gradients":missing,
+                                    "nonfinite_gradients":nonfinite})
+            if missing or nonfinite:
+                raise RuntimeError(f"Invalid LoRA gradients at step {step+1}: {gradient_report[-1]}")
+            opt.step()
+            if not all(torch.isfinite(z).all().item() for z in trainable):
+                raise RuntimeError(f"Non-finite LoRA weights after optimizer step {step+1}")
+            losses.append(float(loss.detach().item()))
         torch.cuda.synchronize()
         test={"ok":True,"steps":2,"trainable_parameter_count":sum(z.numel() for z in trainable),
               "losses_finite":all(__import__("math").isfinite(x) for x in losses),
               "diffusers_layerwise_casting_api_imported":True,
               "fp8_storage_cast_applied":False,
-              "precision":"FP16 weights, activations, and LoRA adapters; FP32 loss accumulation",
+              "precision":"FP16 frozen base and activations; FP32 trainable LoRA adapters and loss accumulation",
+              "gradient_report":gradient_report,
               "peak_allocated_vram_gib":round(torch.cuda.max_memory_allocated(0)/1024**3,4),
-              "scope":"PEFT LoRA + AdamW FP16 on a synthetic linear module; Diffusers hook API import only; not full LTX transformer"}
+              "scope":"PEFT LoRA + AdamW with FP32 adapters over an FP16 synthetic linear module; Diffusers hook API import only; not full LTX transformer"}
         r["synthetic_optimizer_step_executed"]=True
         del model,base,opt
         torch.cuda.empty_cache()
