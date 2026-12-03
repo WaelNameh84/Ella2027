@@ -15,6 +15,7 @@ from pathlib import Path
 FINETRAINERS_DIR = Path("/kaggle/working/ella-finetrainers-v0.2.0")
 EXPECTED_COMMIT = "358b616f504359458df2c56e4696959c22e00926"
 MODEL_ROOT = Path("/kaggle/working/ella_ltx_transformer_only")
+COMPONENT_ROOT = Path(os.environ.get("ELLA_LTX_COMPONENTS_DIR", "/tmp/ella_ltx_missing_components")).expanduser()
 TRANSFORMER_DIR = MODEL_ROOT / "transformer"
 REPORT = Path("/kaggle/working/ella_real_ltx_trainer_readiness_audit.json")
 
@@ -112,9 +113,9 @@ def main():
 
         components = {
             "transformer": bool(config_path.is_file() and index_ok and shard_names and not missing_shards),
-            "vae": exists_component(MODEL_ROOT, "vae"),
-            "tokenizer": exists_component(MODEL_ROOT, "tokenizer"),
-            "text_encoder": exists_component(MODEL_ROOT, "text_encoder"),
+            "vae": (COMPONENT_ROOT / "vae" / "config.json").is_file() and (COMPONENT_ROOT / "vae" / "diffusion_pytorch_model.safetensors").is_file(),
+            "tokenizer": exists_component(COMPONENT_ROOT, "tokenizer"),
+            "text_encoder": (COMPONENT_ROOT / "text_encoder" / "config.json").is_file() and (COMPONENT_ROOT / "text_encoder" / "model.safetensors.index.json").is_file(),
         }
         media_env = os.environ.get("ELLA_APPROVED_MEDIA_DIR", "").strip()
         media_candidates = []
@@ -150,6 +151,7 @@ def main():
             "transformer_config_loaded_by_diffusers": True,
             "model_spec_type": spec_cls.__name__,
             "local_components": components,
+            "components_directory": str(COMPONENT_ROOT),
             "transformer_shards_expected": len(shard_names),
             "transformer_shards_missing": missing_shards,
             "approved_media_dir": str(media_dir) if media_dir else None,
