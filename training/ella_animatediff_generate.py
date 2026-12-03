@@ -70,11 +70,31 @@ def main() -> None:
     pipe.enable_vae_tiling()
     pipe.enable_model_cpu_offload()
 
+    # CLIP in Stable Diffusion 1.5 accepts at most 77 tokens. App-generated
+    # scene descriptions can be much longer; truncate explicitly before
+    # encoding so CLIP never receives an overlength sequence.
+    clip_limit = min(int(getattr(pipe.tokenizer, "model_max_length", 77)), 77)
+    prompt_tokens = pipe.tokenizer(
+        args.prompt, truncation=True, max_length=clip_limit,
+        padding=False, return_tensors=None,
+    )["input_ids"]
+    prompt_used = pipe.tokenizer.decode(prompt_tokens, skip_special_tokens=True)
+    negative_tokens = pipe.tokenizer(
+        args.negative, truncation=True, max_length=clip_limit,
+        padding=False, return_tensors=None,
+    )["input_ids"]
+    negative_used = pipe.tokenizer.decode(negative_tokens, skip_special_tokens=True)
+    print(
+        f"ELLA_PROMPT_GUARD original_tokens={len(pipe.tokenizer(args.prompt, truncation=False)['input_ids'])} "
+        f"used_tokens={len(prompt_tokens)} clip_limit={clip_limit}",
+        flush=True,
+    )
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
     with torch.inference_mode():
         result = pipe(
-            prompt=args.prompt, negative_prompt=args.negative,
+            prompt=prompt_used, negative_prompt=negative_used,
             num_frames=args.frames, height=args.height, width=args.width,
             num_inference_steps=args.steps, guidance_scale=6.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
@@ -85,7 +105,7 @@ def main() -> None:
     report = {
         "status": "video_generated", "training_started": False,
         "gpu": gpu.name, "base_model": BASE_MODEL,
-        "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
+        "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,\n        "prompt_used": prompt_used, "clip_token_limit": clip_limit,
         "frames": args.frames, "resolution": f"{args.width}x{args.height}",
         "steps": args.steps, "fps": args.fps, "seed": args.seed,
         "elapsed_seconds": round(time.time() - started, 2),
