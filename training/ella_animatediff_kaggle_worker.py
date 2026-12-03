@@ -33,7 +33,7 @@ def render(job: dict, job_id: str, lease: str) -> Path:
     frames = max(8, min(32, seconds * 8))
     output = OUT / f"ella_{job_id}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
-           "--frames", str(frames), "--steps", "16",
+           "--frames", str(frames), "--steps", "28",
            "--width", "512", "--height", "512", "--fps", "8",
            "--output", str(output)]
     print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=16 size=512x512", flush=True)
