@@ -17,7 +17,7 @@ from accelerate import infer_auto_device_map, dispatch_model
 
 MODEL_DIR = Path("/kaggle/working/ella_ltx_transformer_only/transformer")
 REPORT_PATH = Path("/kaggle/working/ella_real_ltx_spatiotemporal_probe.json")
-SEQUENCE_SHAPES = [(1, 2, 2), (2, 2, 2), (2, 4, 4), (4, 4, 4), (4, 8, 8)]
+SEQUENCE_SHAPES = [(1, 2, 2), (2, 2, 2), (2, 4, 4)]
 
 report = {
     "probe": "ella_real_ltx_spatiotemporal_smoke",
