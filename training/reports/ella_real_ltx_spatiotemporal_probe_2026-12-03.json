@@ -1,0 +1,111 @@
+{
+  "report": "ella_real_ltx_spatiotemporal_smoke",
+  "date": "2026-12-03",
+  "branch": "feature/ella-cinematic-engine-lab",
+  "decision": "PASS_REAL_LTX_SPATIOTEMPORAL_FORWARD_BACKWARD_NO_UPDATE",
+  "environment": {
+    "python": "3.10.14",
+    "torch": "2.5.1+cu124",
+    "diffusers": "0.33.0",
+    "peft": "0.14.0",
+    "accelerate": "1.1.1",
+    "gpu": "Tesla T4",
+    "gpu_vram_gib": 14.562,
+    "used_gpu_ids": [
+      0
+    ]
+  },
+  "model": {
+    "source": "existing local LTX transformer checkpoint",
+    "transformer_loaded": true,
+    "lora_attached": true,
+    "lora_parameters": 3670016,
+    "base_parameters_trainable": 0,
+    "precision": "FP16 frozen transformer; FP32 LoRA adapters",
+    "patch_size": 1,
+    "patch_size_t": 1,
+    "latent_channels": 128
+  },
+  "stages": [
+    {
+      "frames": 1,
+      "latent_height": 2,
+      "latent_width": 2,
+      "latent_grid_shape": [
+        1,
+        128,
+        1,
+        2,
+        2
+      ],
+      "transformer_input_shape": [
+        1,
+        4,
+        128
+      ],
+      "finite_gradient_tensors": 448,
+      "nonzero_gradient_tensors": 224,
+      "peak_gpu_allocated_gib": 3.634,
+      "free_gpu_after_backward_gib": 10.245,
+      "status": "PASS"
+    },
+    {
+      "frames": 2,
+      "latent_height": 2,
+      "latent_width": 2,
+      "latent_grid_shape": [
+        1,
+        128,
+        2,
+        2,
+        2
+      ],
+      "transformer_input_shape": [
+        1,
+        8,
+        128
+      ],
+      "finite_gradient_tensors": 448,
+      "nonzero_gradient_tensors": 224,
+      "peak_gpu_allocated_gib": 3.65,
+      "free_gpu_after_backward_gib": 10.229,
+      "status": "PASS"
+    },
+    {
+      "frames": 2,
+      "latent_height": 4,
+      "latent_width": 4,
+      "latent_grid_shape": [
+        1,
+        128,
+        2,
+        4,
+        4
+      ],
+      "transformer_input_shape": [
+        1,
+        32,
+        128
+      ],
+      "finite_gradient_tensors": 448,
+      "nonzero_gradient_tensors": 224,
+      "peak_gpu_allocated_gib": 3.746,
+      "free_gpu_after_backward_gib": 10.134,
+      "status": "PASS"
+    }
+  ],
+  "safety": {
+    "weights_downloaded": false,
+    "optimizer_created": false,
+    "optimizer_step_executed": false,
+    "parameter_values_updated": false,
+    "model_training_started": false,
+    "video_generated": false,
+    "training_backend_certified": false
+  },
+  "interpretation": [
+    "Confirms real LTX transformer loading and LoRA forward/backward gradient flow for the tested synthetic 5D latent-grid shapes.",
+    "Does not certify an end-to-end video training pipeline, dataset handling, optimizer updates, convergence, video quality, or generation speed.",
+    "Only GPU 0 was used; the second T4 was not used."
+  ]
+}
