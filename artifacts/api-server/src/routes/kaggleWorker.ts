@@ -8,7 +8,10 @@ const LEASE_MS = 5 * 60 * 1000;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 function workerAuthorized(req: Request, res: Response, next: NextFunction) {
-  const expected = process.env.KAGGLE_LTX_WORKER_TOKEN?.trim() ?? "";
+  const expected = (process.env.KAGGLE_LTX_WORKER_TOKEN
+    || process.env.ELLA_KAGGLE_WORKER_TOKEN
+    || process.env.WORKER_TOKEN
+    || "").trim();
   const supplied = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!expected || !supplied) {
     res.status(503).json({ error: "Ella LTX worker authentication is not configured." });
@@ -37,11 +40,16 @@ function cloudinaryUploadDetails(projectId: string, sceneId: string, jobId: stri
   return { cloudName, apiKey, timestamp, folder, publicId, signature, uploadUrl: `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/upload` };
 }
 
-router.use(workerAuthorized);
-
 router.get("/health", (_req, res) => {
-  res.json({ status: "ok", worker: "ella-kaggle-video", storage: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) });
+  res.json({
+    status: "ok",
+    worker: "ella-kaggle-video",
+    authenticationConfigured: Boolean(process.env.KAGGLE_LTX_WORKER_TOKEN || process.env.ELLA_KAGGLE_WORKER_TOKEN || process.env.WORKER_TOKEN),
+    storage: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
+  });
 });
+
+router.use(workerAuthorized);
 
 router.post("/claim", async (req, res): Promise<void> => {
   try {
