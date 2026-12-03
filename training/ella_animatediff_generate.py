@@ -105,7 +105,8 @@ def main() -> None:
     report = {
         "status": "video_generated", "training_started": False,
         "gpu": gpu.name, "base_model": BASE_MODEL,
-        "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,\n        "prompt_used": prompt_used, "clip_token_limit": clip_limit,
+        "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
+        "prompt_used": prompt_used, "clip_token_limit": clip_limit,
         "frames": args.frames, "resolution": f"{args.width}x{args.height}",
         "steps": args.steps, "fps": args.fps, "seed": args.seed,
         "elapsed_seconds": round(time.time() - started, 2),
