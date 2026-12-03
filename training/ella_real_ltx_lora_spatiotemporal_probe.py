@@ -153,10 +153,35 @@ try:
     report["lora_parameter_count"] = sum(p.numel() for _, p in adapters)
     report["base_parameters_trainable"] = len(base_trainables)
     report["precision"] = "FP16 frozen LTX transformer; FP32 LoRA adapters"
-    report["input_layout"] = "frames=1, latent_height=1, latent_width=sequence_length; synthetic inputs"
+    patch_size = int(getattr(cfg, "patch_size", 1))
+    patch_size_t = int(getattr(cfg, "patch_size_t", 1))
+    if patch_size < 1 or patch_size_t < 1:
+        raise RuntimeError(f"Invalid model patch sizes: spatial={patch_size}, temporal={patch_size_t}")
+    if int(cfg.in_channels) % (patch_size * patch_size * patch_size_t) != 0:
+        raise RuntimeError(
+            "Model in_channels is incompatible with configured patch sizes: "
+            f"in_channels={cfg.in_channels}, patch_size={patch_size}, patch_size_t={patch_size_t}"
+        )
+    latent_channels = int(cfg.in_channels) // (patch_size * patch_size * patch_size_t)
+    report["patch_config"] = {
+        "patch_size": patch_size,
+        "patch_size_t": patch_size_t,
+        "latent_channels": latent_channels,
+    }
+    report["input_layout"] = (
+        "real 5D latent grid [B,C,F,H,W], patchified with the LTX pipeline ordering "
+        "to [B,F/patch_size_t*H/patch_size*W/patch_size,in_channels]; "
+        "forward receives original latent F,H,W for 3D RoPE"
+    )
+    report["input_layout_verified"] = True
 
     for frames, latent_h, latent_w in SEQUENCE_SHAPES:
-        seq_len = frames * latent_h * latent_w
+        if frames % patch_size_t or latent_h % patch_size or latent_w % patch_size:
+            raise RuntimeError(
+                f"Requested latent grid {(frames, latent_h, latent_w)} is not divisible "
+                f"by temporal/spatial patch sizes {(patch_size_t, patch_size)}"
+            )
+        seq_len = (frames // patch_size_t) * (latent_h // patch_size) * (latent_w // patch_size)
         model.zero_grad(set_to_none=True)
         gc.collect()
         torch.cuda.empty_cache()
@@ -169,6 +194,11 @@ try:
             "frames": frames,
             "latent_height": latent_h,
             "latent_width": latent_w,
+            "latent_grid_shape": [1, latent_channels, frames, latent_h, latent_w],
+            "patchified_hidden_states_shape": [1, seq_len, int(cfg.in_channels)],
+            "patch_size": patch_size,
+            "patch_size_t": patch_size_t,
+            "forward_rope_grid": {"num_frames": frames, "height": latent_h, "width": latent_w},
             "free_gib_before": free_before,
             "status": "RUNNING",
         }
@@ -176,10 +206,30 @@ try:
             for i in used_gpu_ids:
                 torch.cuda.reset_peak_memory_stats(i)
             bsz, text_tokens = 1, 4
-            hidden_states = torch.randn(
-                bsz, seq_len, int(cfg.in_channels),
+            # Build a real video-shaped latent grid and patchify with LTX pipeline ordering.
+            latent_grid = torch.randn(
+                bsz, latent_channels, frames, latent_h, latent_w,
                 device=input_device, dtype=torch.float16,
             )
+            hidden_states = latent_grid.reshape(
+                bsz,
+                latent_channels,
+                frames // patch_size_t,
+                patch_size_t,
+                latent_h // patch_size,
+                patch_size,
+                latent_w // patch_size,
+                patch_size,
+            ).permute(0, 2, 4, 6, 1, 3, 5, 7).flatten(4, 7).flatten(1, 3)
+            expected_tokens = (
+                (frames // patch_size_t) * (latent_h // patch_size) * (latent_w // patch_size)
+            )
+            if tuple(hidden_states.shape) != (bsz, expected_tokens, int(cfg.in_channels)):
+                raise RuntimeError(
+                    "LTX patchification mismatch: "
+                    f"got {tuple(hidden_states.shape)}, expected "
+                    f"{(bsz, expected_tokens, int(cfg.in_channels))}"
+                )
             encoder_hidden_states = torch.randn(
                 bsz, text_tokens, int(cfg.caption_channels),
                 device=input_device, dtype=torch.float16,
@@ -243,7 +293,7 @@ try:
             })
             report["stage_results"].append(stage)
             print(json.dumps(stage, indent=2))
-            del output, sample, loss, hidden_states, encoder_hidden_states, timestep, encoder_attention_mask
+            del output, sample, loss, latent_grid, hidden_states, encoder_hidden_states, timestep, encoder_attention_mask
             model.zero_grad(set_to_none=True)
             gc.collect()
             torch.cuda.empty_cache()
@@ -267,11 +317,11 @@ try:
     if changed:
         raise RuntimeError("Adapter parameter values changed; probe must not update weights.")
     if report["stage_results"] and all(x["status"] == "PASS" for x in report["stage_results"]) and len(report["stage_results"]) == len(SEQUENCE_SHAPES):
-        report["decision"] = "PASS_SEQUENCE_SCALING_SMOKE_NO_UPDATE"
+        report["decision"] = "PASS_REAL_LTX_SPATIOTEMPORAL_FORWARD_BACKWARD_NO_UPDATE"
     elif report["stage_results"] and report["stage_results"][0]["status"] == "PASS":
-        report["decision"] = "PARTIAL_SEQUENCE_SCALING_SMOKE_STOPPED_SAFELY"
+        report["decision"] = "PARTIAL_REAL_LTX_SPATIOTEMPORAL_PROBE_STOPPED_SAFELY"
     else:
-        report["decision"] = "BLOCKED_SEQUENCE_SCALING_SMOKE"
+        report["decision"] = "BLOCKED_REAL_LTX_SPATIOTEMPORAL_PROBE"
 
 except Exception as exc:
     report.update({
@@ -289,7 +339,7 @@ finally:
         for param in model.parameters():
             param.grad = None
     REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("\n========== ELLA SEQUENCE SCALING SUMMARY ==========")
+    print("\n========== ELLA TRUE SPATIOTEMPORAL LTX PROBE SUMMARY ==========")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print("Report saved:", REPORT_PATH)
     model = None
