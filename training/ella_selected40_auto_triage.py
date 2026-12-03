@@ -61,7 +61,9 @@ def image_stats(path: Path) -> tuple[np.ndarray, float]:
         a = np.asarray(im, dtype=np.float32)
     gx = np.abs(np.diff(a, axis=1))
     gy = np.abs(np.diff(a, axis=0))
-    edge_ratio = float(((gx[:, :-1] + gy[:-1, :]) > 45).mean())
+    # Align horizontal and vertical gradients on the same interior pixels.
+    edge_strength = gx[:-1, :] + gy[:, :-1]
+    edge_ratio = float((edge_strength > 45).mean())
     return a, edge_ratio
 
 def main() -> None:
