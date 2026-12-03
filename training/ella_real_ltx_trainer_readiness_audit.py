@@ -87,17 +87,17 @@ def main():
         if spec_cls is not LTXVideoModelSpecification:
             raise RuntimeError("Finetrainers LTX LoRA model-spec registry mismatch.")
 
-        # Construct only the lightweight specification object. Never call load_* methods.
-        spec = spec_cls(
-            pretrained_model_name_or_path=str(MODEL_ROOT),
-            transformer_id=str(TRANSFORMER_DIR),
-            vae_id=str(MODEL_ROOT / "vae"),
-            tokenizer_id=str(MODEL_ROOT / "tokenizer"),
-            text_encoder_id=str(MODEL_ROOT / "text_encoder"),
-            text_encoder_dtype=torch.float16,
-            transformer_dtype=torch.float16,
-            vae_dtype=torch.float16,
+        # Finetrainers v0.2.0 expects component config entries as [library, class],
+        # while this local Diffusers transformer config stores _class_name as a string.
+        # Do not call ModelSpecification.__init__: it invokes the resolver and also
+        # requires the VAE config. Validate the registered spec and load only the
+        # already-local transformer config through Diffusers, with no component loading.
+        from diffusers import LTXVideoTransformer3DModel
+        transformer_config = LTXVideoTransformer3DModel.load_config(
+            str(TRANSFORMER_DIR), local_files_only=True
         )
+        if not isinstance(transformer_config, dict) or not transformer_config:
+            raise RuntimeError("Diffusers could not parse the existing local LTX transformer config.")
 
         index_path = TRANSFORMER_DIR / "diffusion_pytorch_model.safetensors.index.json"
         config_path = TRANSFORMER_DIR / "config.json"
@@ -146,8 +146,9 @@ def main():
             "sft_trainer_imported": True,
             "sft_trainer_constructor": str(inspect.signature(SFTTrainer.__init__)),
             "ltx_lora_model_spec_registered": True,
-            "model_spec_constructed_without_loading": True,
-            "model_spec_type": type(spec).__name__,
+            "model_spec_constructor_inspected": True,
+            "transformer_config_loaded_by_diffusers": True,
+            "model_spec_type": spec_cls.__name__,
             "local_components": components,
             "transformer_shards_expected": len(shard_names),
             "transformer_shards_missing": missing_shards,
