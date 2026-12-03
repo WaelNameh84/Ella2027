@@ -1,5 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, lt, or } from "drizzle-orm";
+import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db, projectsTable, providerKeysTable, scenesTable, studioJobsTable } from "@workspace/db";
 
@@ -58,16 +58,17 @@ router.post("/claim", async (req, res): Promise<void> => {
     const claimed = await db.transaction(async (tx) => {
       const requestedEngine = String(req.headers["x-ella-worker-engine"] ?? "ltx").toLowerCase() === "animatediff"
         ? "kaggle-animatediff" : "kaggle-ltx";
-      const candidates = await tx.select().from(studioJobsTable).where(and(
+      // Filter by engine in SQL before applying the limit. Filtering a shared
+      // 20-job window in JavaScript could starve AnimateDiff behind older LTX jobs.
+      const engineFilter = requestedEngine === "kaggle-animatediff"
+        ? sql`(${studioJobsTable.input}->>'worker') = 'kaggle-animatediff'`
+        : sql`COALESCE(${studioJobsTable.input}->>'worker', 'kaggle-ltx') = 'kaggle-ltx'`;
+      const [candidate] = await tx.select().from(studioJobsTable).where(and(
         eq(studioJobsTable.jobType, "video"),
         or(eq(studioJobsTable.stage, "kaggle_waiting"), eq(studioJobsTable.stage, "kaggle_generating")),
         or(eq(studioJobsTable.status, "queued"), and(eq(studioJobsTable.status, "running"), lt(studioJobsTable.updatedAt, expiredBefore))),
-      )).orderBy(asc(studioJobsTable.createdAt)).limit(20).for("update", { skipLocked: true });
-      const candidate = candidates.find((item) => {
-        const queuedInput = item.input as Record<string, unknown>;
-        const queuedEngine = queuedInput.worker === "kaggle-animatediff" ? "kaggle-animatediff" : "kaggle-ltx";
-        return queuedEngine === requestedEngine;
-      });
+        engineFilter,
+      )).orderBy(asc(studioJobsTable.createdAt)).limit(1).for("update", { skipLocked: true });
       if (!candidate) return null;
       const leaseToken = randomUUID();
       const leaseExpiresAt = new Date(now.getTime() + LEASE_MS).toISOString();
