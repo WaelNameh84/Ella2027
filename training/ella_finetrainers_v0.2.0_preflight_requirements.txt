@@ -1,0 +1,5 @@
+# Minimal data-stack dependencies declared by Finetrainers v0.2.0.
+# Versions selected to stay compatible with the isolated Python 3.10 / Torch 2.5.1+cu124 environment.
+datasets==3.3.2
+decord==0.6.0
+torchvision==0.20.1
