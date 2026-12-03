@@ -17,7 +17,7 @@ def main() -> None:
     ap.add_argument("--prompt", required=True, help="Describe the video shot in English.")
     ap.add_argument("--negative", default="flicker, jitter, deformed anatomy, duplicate people, text, watermark, low quality")
     ap.add_argument("--frames", type=int, default=16)
-    ap.add_argument("--steps", type=int, default=16)
+    ap.add_argument("--steps", type=int, default=28)
     ap.add_argument("--width", type=int, default=512)
     ap.add_argument("--height", type=int, default=512)
     ap.add_argument("--fps", type=int, default=8)
@@ -27,8 +27,8 @@ def main() -> None:
 
     if args.frames < 8 or args.frames > 32:
         ap.error("--frames must be between 8 and 32 for this T4 preset")
-    if args.steps < 4 or args.steps > 20:
-        ap.error("--steps must be between 4 and 20")
+    if args.steps < 12 or args.steps > 32:
+        ap.error("--steps must be between 12 and 32 for acceptable image detail")
     if args.width % 8 or args.height % 8 or max(args.width, args.height) > 512:
         ap.error("width and height must be multiples of 8 and no greater than 512 on T4")
     if args.fps < 4 or args.fps > 24:
@@ -101,7 +101,7 @@ def main() -> None:
         result = pipe(
             prompt=prompt_used, negative_prompt=negative_used,
             num_frames=args.frames, height=args.height, width=args.width,
-            num_inference_steps=args.steps, guidance_scale=6.0,
+            num_inference_steps=args.steps, guidance_scale=7.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
         )
     print("ELLA_INFERENCE_DONE; exporting MP4", flush=True)
