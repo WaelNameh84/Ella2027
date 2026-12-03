@@ -13,6 +13,7 @@ from pathlib import Path
 REPO_ID = "a-r-r-o-w/LTX-Video-diffusers"
 REVISION = "a63a6c341a49eff591bc4d2a8bfaef8c498c6129"
 ROOT = Path("/kaggle/working/ella_ltx_transformer_only")
+COMPONENT_ROOT = Path("/tmp/ella_ltx_missing_components")
 REPORT = Path("/kaggle/working/ella_ltx_missing_components_download.json")
 ALLOW = ["vae/**", "tokenizer/**", "text_encoder/**"]
 
@@ -65,7 +66,8 @@ def main():
                 sizes[s.rfilename] = int(size)
 
         known_bytes = sum(sizes.values())
-        free_bytes = shutil.disk_usage(ROOT).free
+        COMPONENT_ROOT.mkdir(parents=True, exist_ok=True)
+        free_bytes = shutil.disk_usage(COMPONENT_ROOT).free
         # Reserve 1 GiB for filesystem/cache overhead. If remote metadata omits
         # sizes, require a conservative 21 GiB free before attempting the download.
         reserve = 1 * 1024**3
@@ -89,13 +91,13 @@ def main():
         snapshot_download(
             repo_id=REPO_ID,
             revision=REVISION,
-            local_dir=str(ROOT),
+            local_dir=str(COMPONENT_ROOT),
             allow_patterns=ALLOW,
             token=get_token(),
         )
 
         vae_ok = (
-            (ROOT / "vae" / "config.json").is_file()
+            (COMPONENT_ROOT / "vae" / "config.json").is_file()
             and (ROOT / "vae" / "diffusion_pytorch_model.safetensors").is_file()
         )
         tokenizer_files = [
@@ -104,9 +106,9 @@ def main():
         ]
         tokenizer_missing = [
             name for name in tokenizer_files
-            if not (ROOT / "tokenizer" / name).is_file()
+            if not (COMPONENT_COMPONENT_ROOT / "tokenizer" / name).is_file()
         ]
-        te_index_path = ROOT / "text_encoder" / "model.safetensors.index.json"
+        te_index_path = COMPONENT_ROOT / "text_encoder" / "model.safetensors.index.json"
         te_config_ok = (ROOT / "text_encoder" / "config.json").is_file()
         te_missing = []
         if te_index_path.is_file():
@@ -134,7 +136,8 @@ def main():
             "text_encoder_shards_missing": te_missing,
             "text_encoder_ready": te_config_ok and bool(te_shards) and not te_missing,
             "transformer_unchanged": transformer_unchanged,
-            "free_disk_gib_after": round(shutil.disk_usage(ROOT).free / 1024**3, 3),
+            "components_directory": str(COMPONENT_ROOT),
+            "free_disk_gib_after": round(shutil.disk_usage(COMPONENT_ROOT).free / 1024**3, 3),
         })
         ready = vae_ok and not tokenizer_missing and out["text_encoder_ready"] and transformer_unchanged
         out["weights_downloaded"] = bool(out["download_started"] and ready)
