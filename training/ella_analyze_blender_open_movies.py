@@ -21,10 +21,9 @@ def main():
     if not ffmpeg or not ffprobe:
         raise SystemExit("ffmpeg/ffprobe unavailable.")
     try:
-        import cv2
         import numpy as np
     except Exception as e:
-        raise SystemExit(f"OpenCV/NumPy unavailable in current Python: {e}")
+        raise SystemExit(f"NumPy unavailable in current Python: {e}")
 
     files = sorted(ROOT.glob("*.mp4"))
     if len(files) != 8:
@@ -56,15 +55,15 @@ def main():
         for i, frame in enumerate(frames):
             brightness.append(float(frame.mean()) / 255.0)
             contrasts.append(float(frame.std()) / 255.0)
-            hist = cv2.calcHist([frame], [0], None, [32], [0,256]).flatten()
+            hist = np.histogram(frame, bins=32, range=(0, 256))[0].astype(np.float64)
             hist = hist / max(hist.sum(), 1.0)
             nz = hist[hist > 0]
             entropies.append(float(-(nz * np.log2(nz)).sum()))
             if i:
                 # Coarse adjacent-frame pixel displacement proxy, not optical flow.
-                diffs.append(float(cv2.absdiff(frames[i-1], frame).mean()) / 255.0)
+                diffs.append(float(np.abs(frames[i-1].astype(np.int16) - frame.astype(np.int16)).mean()) / 255.0)
                 if prev_hist is not None:
-                    d = cv2.compareHist(prev_hist.astype("float32"), hist.astype("float32"), cv2.HISTCMP_BHATTACHARYYA)
+                    d = float(np.sqrt(max(0.0, 1.0 - float(np.sqrt(prev_hist * hist).sum()))))
                     if d >= 0.45:
                         cuts += 1
             prev_hist = hist
