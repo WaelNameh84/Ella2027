@@ -48,7 +48,7 @@ def main() -> None:
     base_dir = snapshot_download(
         repo_id=BASE_MODEL, cache_dir=str(CACHE), local_files_only=True,
         allow_patterns=[
-            "model_index.json", "scheduler/*", "tokenizer/*",
+            "model_index.json", "scheduler/*", "tokenizer/*", "feature_extractor/*",
             "text_encoder/config.json", "text_encoder/model.fp16.safetensors",
             "unet/config.json", "unet/diffusion_pytorch_model.fp16.safetensors",
             "vae/config.json", "vae/diffusion_pytorch_model.fp16.safetensors",
