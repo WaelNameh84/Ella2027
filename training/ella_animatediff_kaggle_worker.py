@@ -11,14 +11,14 @@ from pathlib import Path
 import requests
 
 API_BASE = os.environ.get("ELLA_API_BASE", "https://ella2027.onrender.com/api").rstrip("/")
-TOKEN = (os.environ.get("ELLA_KAGGLE_WORKER_TOKEN")
-         or os.environ.get("KAGGLE_LTX_WORKER_TOKEN")
+TOKEN = (os.environ.get("KAGGLE_LTX_WORKER_TOKEN")
+         or os.environ.get("ELLA_KAGGLE_WORKER_TOKEN")
          or os.environ.get("WORKER_TOKEN") or "").strip()
 REPO = Path("/kaggle/working/ella-engine-source")
 GENERATOR = REPO / "training/ella_animatediff_generate.py"
 OUT = Path("/kaggle/working/ella_animatediff_jobs")
 OUT.mkdir(parents=True, exist_ok=True)
-HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+HEADERS = {"Authorization": f"Bearer {TOKEN}", "X-Ella-Worker-Engine": "animatediff"}
 
 def request(method: str, path: str, **kwargs):
     response = requests.request(method, API_BASE + path, headers=HEADERS, timeout=kwargs.pop("timeout", 90), **kwargs)
