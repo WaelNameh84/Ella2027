@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Conservative real-LTX sequence-scaling smoke test; no optimizer or parameter updates."""
+"""Conservative real-LTX spatiotemporal smoke test; no optimizer or parameter updates."""
 import gc
 import json
 import sys
@@ -16,11 +16,11 @@ from peft import LoraConfig, get_peft_model
 from accelerate import infer_auto_device_map, dispatch_model
 
 MODEL_DIR = Path("/kaggle/working/ella_ltx_transformer_only/transformer")
-REPORT_PATH = Path("/kaggle/working/ella_real_ltx_sequence_scaling_probe.json")
+REPORT_PATH = Path("/kaggle/working/ella_real_ltx_spatiotemporal_probe.json")
 SEQUENCE_SHAPES = [(1, 2, 2), (2, 2, 2), (2, 4, 4), (4, 4, 4), (4, 8, 8)]
 
 report = {
-    "probe": "ella_real_ltx_sequence_scaling_smoke",
+    "probe": "ella_real_ltx_spatiotemporal_smoke",
     "weights_downloaded": False,
     "optimizer_created": False,
     "optimizer_step_executed": False,
