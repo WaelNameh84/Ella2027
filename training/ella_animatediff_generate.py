@@ -65,6 +65,10 @@ def main() -> None:
         base_dir, motion_adapter=adapter, torch_dtype=torch.float16,
         variant="fp16", use_safetensors=True, local_files_only=True,
     )
+    # Keep the SD1.5 VAE in FP32: FP16 VAE decoding can produce black, washed-out,
+    # or corrupted frames on some T4/runtime combinations.
+    pipe.vae.to(dtype=torch.float32)
+    print("ELLA_VAE_FP32_ENABLED", flush=True)
     pipe.scheduler = DDIMScheduler.from_config(
         pipe.scheduler.config, clip_sample=False, beta_schedule="linear",
         timestep_spacing="linspace", steps_offset=1,
@@ -104,7 +108,25 @@ def main() -> None:
             num_inference_steps=args.steps, guidance_scale=7.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
         )
-    print("ELLA_INFERENCE_DONE; exporting MP4", flush=True)
+    print("ELLA_INFERENCE_DONE; validating decoded frames", flush=True)
+    import numpy as np
+    frame_stats = []
+    for index, frame in enumerate(result.frames[0]):
+        arr = np.asarray(frame.convert("RGB"), dtype=np.uint8)
+        if arr.size == 0:
+            raise SystemExit(f"ELLA_GENERATION_FAILED: frame {index} is empty.")
+        spread = int(arr.max()) - int(arr.min())
+        std = float(arr.std())
+        frame_stats.append({"frame": index, "min": int(arr.min()), "max": int(arr.max()),
+                            "std": round(std, 2), "range": spread})
+    mean_std = float(np.mean([x["std"] for x in frame_stats]))
+    min_range = min(x["range"] for x in frame_stats)
+    print(f"ELLA_FRAME_VALIDATION mean_std={mean_std:.2f} min_range={min_range}", flush=True)
+    if mean_std < 8.0 or min_range < 24:
+        raise SystemExit(
+            "ELLA_GENERATION_FAILED: decoded frames are nearly blank/washed out; "
+            "video upload blocked. Check VAE/model weights instead of publishing this MP4."
+        )
     export_to_video(result.frames[0], str(args.output), fps=args.fps)
     if not args.output.is_file() or args.output.stat().st_size < 10_000:
         raise SystemExit("ELLA_GENERATION_FAILED: MP4 output missing or too small.")
@@ -115,6 +137,8 @@ def main() -> None:
         "prompt_used": prompt_used, "clip_token_limit": clip_limit,
         "frames": args.frames, "resolution": f"{args.width}x{args.height}",
         "steps": args.steps, "fps": args.fps, "seed": args.seed,
+        "vae_dtype": "float32", "frame_validation_mean_std": round(mean_std, 2),
+        "frame_validation_min_range": min_range,
         "elapsed_seconds": round(time.time() - started, 2),
         "output_mp4": str(args.output), "output_bytes": args.output.stat().st_size,
     }
