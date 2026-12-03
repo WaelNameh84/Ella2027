@@ -17,7 +17,7 @@ def main() -> None:
     ap.add_argument("--prompt", required=True, help="Describe the video shot in English.")
     ap.add_argument("--negative", default="flicker, jitter, deformed anatomy, duplicate people, text, watermark, low quality")
     ap.add_argument("--frames", type=int, default=16)
-    ap.add_argument("--steps", type=int, default=8)
+    ap.add_argument("--steps", type=int, default=16)
     ap.add_argument("--width", type=int, default=512)
     ap.add_argument("--height", type=int, default=512)
     ap.add_argument("--fps", type=int, default=8)
@@ -76,7 +76,7 @@ def main() -> None:
         result = pipe(
             prompt=args.prompt, negative_prompt=args.negative,
             num_frames=args.frames, height=args.height, width=args.width,
-            num_inference_steps=args.steps, guidance_scale=5.0,
+            num_inference_steps=args.steps, guidance_scale=6.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
         )
     export_to_video(result.frames[0], str(args.output), fps=args.fps)
