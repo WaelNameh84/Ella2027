@@ -43,16 +43,23 @@ router.get("/health", (_req, res) => {
   res.json({ status: "ok", worker: "ella-kaggle-video", storage: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) });
 });
 
-router.post("/claim", async (_req, res): Promise<void> => {
+router.post("/claim", async (req, res): Promise<void> => {
   try {
     const now = new Date();
     const expiredBefore = new Date(now.getTime() - LEASE_MS);
     const claimed = await db.transaction(async (tx) => {
-      const [candidate] = await tx.select().from(studioJobsTable).where(and(
+      const requestedEngine = String(req.headers["x-ella-worker-engine"] ?? "ltx").toLowerCase() === "animatediff"
+        ? "kaggle-animatediff" : "kaggle-ltx";
+      const candidates = await tx.select().from(studioJobsTable).where(and(
         eq(studioJobsTable.jobType, "video"),
         or(eq(studioJobsTable.stage, "kaggle_waiting"), eq(studioJobsTable.stage, "kaggle_generating")),
         or(eq(studioJobsTable.status, "queued"), and(eq(studioJobsTable.status, "running"), lt(studioJobsTable.updatedAt, expiredBefore))),
-      )).orderBy(asc(studioJobsTable.createdAt)).limit(1).for("update", { skipLocked: true });
+      )).orderBy(asc(studioJobsTable.createdAt)).limit(20).for("update", { skipLocked: true });
+      const candidate = candidates.find((item) => {
+        const queuedInput = item.input as Record<string, unknown>;
+        const queuedEngine = queuedInput.worker === "kaggle-animatediff" ? "kaggle-animatediff" : "kaggle-ltx";
+        return queuedEngine === requestedEngine;
+      });
       if (!candidate) return null;
       const leaseToken = randomUUID();
       const leaseExpiresAt = new Date(now.getTime() + LEASE_MS).toISOString();
