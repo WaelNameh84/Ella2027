@@ -28,8 +28,6 @@ def request(method: str, path: str, **kwargs):
 
 def render(job: dict, job_id: str, lease: str) -> Path:
     prompt = str(job.get("prompt") or "").strip()
-    if job.get("mode") == "image":
-        raise RuntimeError("AnimateDiff text-to-video worker does not yet support image conditioning; refusing to ignore the supplied reference image.")
     if not prompt:
         raise RuntimeError("Render returned an empty scene prompt.")
     seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
@@ -45,6 +43,26 @@ def render(job: dict, job_id: str, lease: str) -> Path:
            "--frames", str(frames), "--steps", "28",
            "--width", str(width), "--height", str(height), "--fps", "8",
            "--output", str(output)]
+    reference_path = None
+    if job.get("mode") == "image":
+        reference_url = str(job.get("referenceImageUrl") or "")
+        if not reference_url.startswith("https://"):
+            raise RuntimeError("Image-to-video requires a public HTTPS reference image URL.")
+        response = requests.get(reference_url, timeout=60, stream=True)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "").split(";")[0].lower()
+        if not content_type.startswith("image/"):
+            raise RuntimeError(f"Reference URL did not return an image (content-type={content_type}).")
+        image_bytes = response.content
+        if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+            raise RuntimeError("Reference image is empty or larger than 20 MB.")
+        reference_path = OUT / f"ella_reference_{job_id}.img"
+        reference_path.write_bytes(image_bytes)
+        from PIL import Image
+        with Image.open(reference_path) as image_check:
+            image_check.verify()
+        cmd.extend(["--reference-image", str(reference_path)])
+        print("ELLA_REFERENCE_IMAGE_READY", f"bytes={len(image_bytes)}", flush=True)
     if CHARACTER_LORA.is_file():
         cmd.extend(["--character-lora", str(CHARACTER_LORA)])
         print("ELLA_CHARACTER_LORA_READY", str(CHARACTER_LORA), flush=True)
