@@ -7,6 +7,7 @@ This branch packages the AnimateDiff SD1.5 inference worker with an optional Ell
 - Motion module: `guoyww/animatediff-motion-adapter-v1-5-2`.
 - FP32 SD1.5 VAE to avoid the washed-out FP16 decode path seen in earlier runs.
 - Optional identity LoRA trained against the exact same base model, then loaded by the generator.
+- Image-to-video uses Diffusers' native `AnimateDiffVideoToVideoPipeline` with the supplied reference image repeated as the conditioning clip; no separate IP-Adapter download is required.
 - Worker is routed separately as `kaggle-animatediff`; it must not be queued as `kaggle-ltx`.
 
 ## Identity training requirements
@@ -26,4 +27,4 @@ The training script intentionally refuses to produce a fake/empty LoRA if the da
 ## Important limits
 - A T4 inference smoke test and a completed real Ella job are still required before describing this provider as production-verified.
 - This is SD1.5 + AnimateDiff, not a modern native video foundation model. It has a strict 512px generation budget and is expected to be slower and less temporally consistent than larger video models.
-- The current worker's image-to-video path must not be advertised as supported until reference-image conditioning is wired and tested. Text-to-video is the validated code path in this source tree.
+- The image-to-video conditioning path is now wired in source but still requires a real T4 runtime test. Text-to-video is the original code path; neither mode is production-verified by this commit.
