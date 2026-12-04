@@ -56,9 +56,18 @@ def render(job: dict, job_id: str, lease: str) -> Path:
         content_type = response.headers.get("content-type", "").split(";")[0].lower()
         if not content_type.startswith("image/"):
             raise RuntimeError(f"Reference URL did not return an image (content-type={content_type}).")
-        image_bytes = response.content
-        if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
-            raise RuntimeError("Reference image is empty or larger than 20 MB.")
+        image_chunks = []
+        image_total = 0
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            if not chunk:
+                continue
+            image_total += len(chunk)
+            if image_total > 20 * 1024 * 1024:
+                raise RuntimeError("Reference image exceeds the 20 MB worker limit.")
+            image_chunks.append(chunk)
+        image_bytes = b"".join(image_chunks)
+        if not image_bytes:
+            raise RuntimeError("Reference image is empty.")
         reference_path = OUT / f"ella_reference_{job_id}.img"
         reference_path.write_bytes(image_bytes)
         from PIL import Image
