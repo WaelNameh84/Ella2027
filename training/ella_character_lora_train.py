@@ -50,18 +50,27 @@ def main() -> None:
     if torch.cuda.get_device_properties(0).total_memory < 10 * 1024**3:
         raise SystemExit("ELLA_LORA_BLOCKED: this SD1.5 LoRA preset requires at least 10 GiB VRAM.")
 
+    from huggingface_hub import snapshot_download
+    base_dir = snapshot_download(
+        repo_id=args.base_model, cache_dir="/tmp/ella_model_cache",
+        local_files_only=True,
+        allow_patterns=["model_index.json", "scheduler/*", "tokenizer/*",
+                        "text_encoder/config.json", "text_encoder/*.safetensors",
+                        "unet/config.json", "unet/*.safetensors",
+                        "vae/config.json", "vae/*.safetensors"],
+    )
     repo = args.diffusers_repo
     if not (repo / "examples/dreambooth/train_dreambooth_lora.py").is_file():
         if repo.exists():
             import shutil
             shutil.rmtree(repo)
-        run(["git", "clone", "--depth", "1", "https://github.com/huggingface/diffusers.git", str(repo)])
+        run(["git", "clone", "--depth", "1", "--branch", "v0.35.1", "https://github.com/huggingface/diffusers.git", str(repo)])
     trainer = repo / "examples/dreambooth/train_dreambooth_lora.py"
     args.output.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("HF_HOME", "/tmp/ella_model_cache/hf")
     command = [
         sys.executable, str(trainer),
-        "--pretrained_model_name_or_path", args.base_model,
+        "--pretrained_model_name_or_path", str(base_dir),
         "--instance_data_dir", str(args.images),
         "--output_dir", str(args.output),
         "--instance_prompt", args.instance_prompt,
