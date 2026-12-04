@@ -100,7 +100,7 @@ router.post("/claim", async (req, res): Promise<void> => {
           ...(project.characters ?? []).filter((character) => (scene.characterIds ?? []).includes(character.id))
             .map((character) => `${character.name}: ${character.description}; wearing ${character.costume}`),
           `${scene.shotType} shot, ${scene.cameraMovement}, ${scene.location}, ${scene.lighting}; photorealistic, coherent natural motion, one continuous shot, no cuts, no text.`
-        ].filter(Boolean).join(". ").replace(/\\s+/g, " ").trim().slice(0, 1800),
+        ].filter(Boolean).join(". ").replace(/\s+/g, " ").trim().slice(0, 1800),
         durationSeconds: scene.durationSeconds, aspectRatio: project.aspectRatio,
         fps: 24, resolution: 768,
         mode: input.mode === "image" ? "image" : "text",
