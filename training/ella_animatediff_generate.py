@@ -21,8 +21,11 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=28)
     ap.add_argument("--width", type=int, default=512)
     ap.add_argument("--height", type=int, default=512)
-    ap.add_argument("--fps", type=int, default=8)
+    ap.add_argument("--fps", type=float, default=8.0)
     ap.add_argument("--seed", type=int, default=20261203)
+    ap.add_argument("--character-lora", type=Path, default=Path("/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
+    ap.add_argument("--lora-scale", type=float, default=0.85)
+    ap.add_argument("--reference-image", type=Path, default=None)
     ap.add_argument("--output", type=Path, default=DEFAULT_OUT / "ella_video.mp4")
     args = ap.parse_args()
 
@@ -43,7 +46,7 @@ def main() -> None:
         raise SystemExit("ELLA_GENERATION_BLOCKED: this preset requires at least 10 GiB VRAM.")
 
     from huggingface_hub import snapshot_download
-    from diffusers import AnimateDiffPipeline, AutoencoderKL, DDIMScheduler, MotionAdapter
+    from diffusers import AnimateDiffPipeline, AnimateDiffVideoToVideoPipeline, AutoencoderKL, DDIMScheduler, MotionAdapter
     from diffusers.utils import export_to_video
 
     print("ELLA_LOAD_BASE_MODEL", flush=True)
@@ -62,7 +65,8 @@ def main() -> None:
         use_safetensors=True, cache_dir=str(CACHE), local_files_only=True,
     )
     print("ELLA_BUILD_PIPELINE", flush=True)
-    pipe = AnimateDiffPipeline.from_pretrained(
+    pipeline_class = AnimateDiffVideoToVideoPipeline if args.reference_image is not None else AnimateDiffPipeline
+    pipe = pipeline_class.from_pretrained(
         base_dir, motion_adapter=adapter, torch_dtype=torch.float16,
         variant="fp16", use_safetensors=True, local_files_only=True,
     )
@@ -88,6 +92,24 @@ def main() -> None:
         f"latent_channels={pipe.vae.config.latent_channels}",
         flush=True,
     )
+    if args.reference_image is not None:
+        if not args.reference_image.is_file():
+            raise SystemExit(f"ELLA_GENERATION_BLOCKED: reference image not found: {args.reference_image}")
+        from PIL import Image
+        with Image.open(args.reference_image) as ref_check:
+            ref_check.verify()
+        print("ELLA_REFERENCE_MODE video-to-video conditioning enabled", flush=True)
+    if args.character_lora.is_file():
+        print(f"ELLA_LOAD_CHARACTER_LORA path={args.character_lora}", flush=True)
+        pipe.load_lora_weights(
+            str(args.character_lora.parent),
+            weight_name=args.character_lora.name,
+            adapter_name="ella-character",
+        )
+        pipe.set_adapters(["ella-character"], adapter_weights=[max(0.0, min(1.5, args.lora_scale))])
+    else:
+        print("ELLA_CHARACTER_LORA_NOT_FOUND: using base model without identity LoRA", flush=True)
+
     pipe.scheduler = DDIMScheduler.from_config(
         pipe.scheduler.config, clip_sample=False, beta_schedule="linear",
         timestep_spacing="linspace", steps_offset=1,
@@ -117,16 +139,32 @@ def main() -> None:
         flush=True,
     )
 
+    reference_image = None
+    if args.reference_image is not None:
+        from PIL import Image
+        from PIL import ImageOps
+        reference_image = Image.open(args.reference_image).convert("RGB")
+        reference_image = ImageOps.fit(reference_image, (args.width, args.height), method=Image.Resampling.LANCZOS)
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
     print(f"ELLA_INFERENCE_START frames={args.frames} steps={args.steps} resolution={args.width}x{args.height}", flush=True)
     with torch.inference_mode():
-        result = pipe(
+        common = dict(
             prompt=prompt_used, negative_prompt=negative_used,
-            num_frames=args.frames, height=args.height, width=args.width,
             num_inference_steps=args.steps, guidance_scale=7.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
         )
+        if reference_image is not None:
+            result = pipe(
+                video=[reference_image.copy() for _ in range(args.frames)],
+                strength=0.65, **common,
+            )
+        else:
+            result = pipe(
+                num_frames=args.frames, height=args.height, width=args.width,
+                **common,
+            )
     print("ELLA_INFERENCE_DONE; validating decoded frames", flush=True)
     import numpy as np
     frame_stats = []
@@ -155,6 +193,10 @@ def main() -> None:
         raise SystemExit("ELLA_GENERATION_FAILED: MP4 output missing or too small.")
     report = {
         "status": "video_generated", "training_started": False,
+        "character_lora": str(args.character_lora) if args.character_lora.is_file() else None,
+        "character_lora_scale": args.lora_scale if args.character_lora.is_file() else None,
+        "reference_image": str(args.reference_image) if args.reference_image else None,
+        "reference_conditioning": "AnimateDiffVideoToVideoPipeline" if args.reference_image else None,
         "gpu": gpu.name, "base_model": BASE_MODEL,
         "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
         "prompt_used": prompt_used, "clip_token_limit": clip_limit,

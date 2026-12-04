@@ -14,9 +14,10 @@ API_BASE = os.environ.get("ELLA_API_BASE", "https://ella2027.onrender.com/api").
 TOKEN = (os.environ.get("KAGGLE_LTX_WORKER_TOKEN")
          or os.environ.get("ELLA_KAGGLE_WORKER_TOKEN")
          or os.environ.get("WORKER_TOKEN") or "").strip()
-REPO = Path("/kaggle/working/ella-engine-source")
+REPO = Path(os.environ.get("ELLA_ENGINE_REPO", "/kaggle/working/ella-animatediff"))
 GENERATOR = REPO / "training/ella_animatediff_generate.py"
 OUT = Path("/kaggle/working/ella_animatediff_jobs")
+CHARACTER_LORA = Path(os.environ.get("ELLA_CHARACTER_LORA", "/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
 OUT.mkdir(parents=True, exist_ok=True)
 HEADERS = {"Authorization": f"Bearer {TOKEN}", "X-Ella-Worker-Engine": "animatediff"}
 
@@ -29,8 +30,11 @@ def render(job: dict, job_id: str, lease: str) -> Path:
     prompt = str(job.get("prompt") or "").strip()
     if not prompt:
         raise RuntimeError("Render returned an empty scene prompt.")
-    seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
-    frames = max(8, min(32, seconds * 8))
+    seconds = float(job.get("durationSeconds") or 4)
+    if seconds < 1 or seconds > 8:
+        raise RuntimeError(f"AnimateDiff T4 preset supports scene durations from 1 to 8 seconds; requested {seconds:g}s.")
+    frames = max(8, min(32, int(round(seconds * 8))))
+    fps = frames / seconds
     # Fit the requested project aspect ratio into the T4 512px budget instead
     # of silently rendering every project as a square.
     ratio = str(job.get("aspectRatio") or "16:9").lower().replace(" ", "")
@@ -40,9 +44,43 @@ def render(job: dict, job_id: str, lease: str) -> Path:
     output = OUT / f"ella_{job_id}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
            "--frames", str(frames), "--steps", "28",
-           "--width", str(width), "--height", str(height), "--fps", "8",
+           "--width", str(width), "--height", str(height), "--fps", str(fps),
            "--output", str(output)]
-    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size={width}x{height} aspect={ratio}", flush=True)
+    reference_path = None
+    if job.get("mode") == "image":
+        reference_url = str(job.get("referenceImageUrl") or "")
+        if not reference_url.startswith("https://"):
+            raise RuntimeError("Image-to-video requires a public HTTPS reference image URL.")
+        response = requests.get(reference_url, timeout=60, stream=True)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "").split(";")[0].lower()
+        if not content_type.startswith("image/"):
+            raise RuntimeError(f"Reference URL did not return an image (content-type={content_type}).")
+        image_chunks = []
+        image_total = 0
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            if not chunk:
+                continue
+            image_total += len(chunk)
+            if image_total > 20 * 1024 * 1024:
+                raise RuntimeError("Reference image exceeds the 20 MB worker limit.")
+            image_chunks.append(chunk)
+        image_bytes = b"".join(image_chunks)
+        if not image_bytes:
+            raise RuntimeError("Reference image is empty.")
+        reference_path = OUT / f"ella_reference_{job_id}.img"
+        reference_path.write_bytes(image_bytes)
+        from PIL import Image
+        with Image.open(reference_path) as image_check:
+            image_check.verify()
+        cmd.extend(["--reference-image", str(reference_path)])
+        print("ELLA_REFERENCE_IMAGE_READY", f"bytes={len(image_bytes)}", flush=True)
+    if CHARACTER_LORA.is_file():
+        cmd.extend(["--character-lora", str(CHARACTER_LORA)])
+        print("ELLA_CHARACTER_LORA_READY", str(CHARACTER_LORA), flush=True)
+    else:
+        print("ELLA_CHARACTER_LORA_MISSING: base model only; identity training has not been completed in this session.", flush=True)
+    print(f"ELLA_RENDER_START job={job_id} frames={frames} fps={fps:.3f} duration_target={seconds:.3f}s steps=28 size={width}x{height} aspect={ratio}", flush=True)
     process = subprocess.Popen(cmd, cwd=str(REPO))
     last_heartbeat = time.monotonic()
     while process.poll() is None:
