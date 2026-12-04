@@ -109,7 +109,7 @@ router.post("/:jobId/heartbeat", async (req, res): Promise<void> => {
   const leaseToken = typeof req.body?.leaseToken === "string" ? req.body.leaseToken : "";
   const [job] = await db.select().from(studioJobsTable).where(and(eq(studioJobsTable.id, jobId), eq(studioJobsTable.jobType, "video"), eq(studioJobsTable.status, "running"))).limit(1);
   const input = job?.input as Record<string, unknown> | undefined;
-  if (!job || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input?.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
+  if (!job || !input || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
   await db.update(studioJobsTable).set({ updatedAt: new Date(), message: "An Ella Kaggle video worker is generating the video." }).where(eq(studioJobsTable.id, jobId));
   res.json({ ok: true, leaseExpiresAt: new Date(Date.now() + LEASE_MS).toISOString() });
 });
@@ -124,7 +124,7 @@ router.post("/:jobId/complete", async (req, res): Promise<void> => {
   try { parsed = new URL(videoUrl); } catch { res.status(400).json({ error: "Invalid Cloudinary video URL." }); return; }
   const [job] = await db.select().from(studioJobsTable).where(and(eq(studioJobsTable.id, jobId), eq(studioJobsTable.jobType, "video"), eq(studioJobsTable.status, "running"))).limit(1);
   const input = job?.input as Record<string, unknown> | undefined;
-  if (!job || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input?.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
+  if (!job || !input || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
   const sceneId = String(input.sceneId ?? "");
   if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com" || !parsed.pathname.includes(`/video/upload/`) || !parsed.pathname.includes(`ltx-${jobId}`)) {
     res.status(400).json({ error: "The result must be the signed Cloudinary upload for this job." }); return;
@@ -146,7 +146,7 @@ router.post("/:jobId/fail", async (req, res): Promise<void> => {
   const message = typeof req.body?.error === "string" ? req.body.error.slice(0, 800) : "Kaggle video generation failed.";
   const [job] = await db.select().from(studioJobsTable).where(and(eq(studioJobsTable.id, jobId), eq(studioJobsTable.status, "running"))).limit(1);
   const input = job?.input as Record<string, unknown> | undefined;
-  if (!job || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input?.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
+  if (!job || !input || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
   await db.transaction(async (tx) => {
     await tx.update(studioJobsTable).set({ status: "failed", stage: "failed", progress: 0, message: "Ella Kaggle video worker could not complete this video.", error: message, completedAt: new Date(), updatedAt: new Date() }).where(eq(studioJobsTable.id, jobId));
     await tx.update(projectsTable).set({ status: "editing", progress: 45 }).where(and(eq(projectsTable.id, job.projectId), eq(projectsTable.userId, job.userId)));
