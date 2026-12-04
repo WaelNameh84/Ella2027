@@ -14,7 +14,7 @@ API_BASE = os.environ.get("ELLA_API_BASE", "https://ella2027.onrender.com/api").
 TOKEN = (os.environ.get("KAGGLE_LTX_WORKER_TOKEN")
          or os.environ.get("ELLA_KAGGLE_WORKER_TOKEN")
          or os.environ.get("WORKER_TOKEN") or "").strip()
-REPO = Path("/kaggle/working/ella-engine-source")
+REPO = Path(os.environ.get("ELLA_ENGINE_REPO", "/kaggle/working/ella-animatediff"))
 GENERATOR = REPO / "training/ella_animatediff_generate.py"
 OUT = Path("/kaggle/working/ella_animatediff_jobs")
 CHARACTER_LORA = Path(os.environ.get("ELLA_CHARACTER_LORA", "/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
