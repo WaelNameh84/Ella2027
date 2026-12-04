@@ -142,8 +142,9 @@ def main() -> None:
     reference_image = None
     if args.reference_image is not None:
         from PIL import Image
+        from PIL import ImageOps
         reference_image = Image.open(args.reference_image).convert("RGB")
-        reference_image = reference_image.resize((args.width, args.height), Image.Resampling.LANCZOS)
+        reference_image = ImageOps.fit(reference_image, (args.width, args.height), method=Image.Resampling.LANCZOS)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
