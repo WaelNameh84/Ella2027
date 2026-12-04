@@ -52,17 +52,17 @@ router.get("/health", (_req, res) => {
 router.use(workerAuthorized);
 
 router.post("/claim", async (req, res): Promise<void> => {
+  if (String(req.headers["x-ella-worker-engine"] ?? "ltx").toLowerCase() === "animatediff") {
+    res.status(410).json({ error: "The legacy AnimateDiff worker has been retired. This endpoint now accepts LTX jobs only." });
+    return;
+  }
   try {
     const now = new Date();
     const expiredBefore = new Date(now.getTime() - LEASE_MS);
     const claimed = await db.transaction(async (tx) => {
-      const requestedEngine = String(req.headers["x-ella-worker-engine"] ?? "ltx").toLowerCase() === "animatediff"
-        ? "kaggle-animatediff" : "kaggle-ltx";
-      // Filter by engine in SQL before applying the limit. Filtering a shared
-      // 20-job window in JavaScript could starve AnimateDiff behind older LTX jobs.
-      const engineFilter = requestedEngine === "kaggle-animatediff"
-        ? sql`(${studioJobsTable.input}->>'worker') = 'kaggle-animatediff'`
-        : sql`COALESCE(${studioJobsTable.input}->>'worker', 'kaggle-ltx') = 'kaggle-ltx'`;
+      // This endpoint is dedicated to the preserved LTX worker. Legacy AnimateDiff
+      // requests are rejected above so they can never claim or consume LTX jobs.
+      const engineFilter = sql`COALESCE(${studioJobsTable.input}->>'worker', 'kaggle-ltx') = 'kaggle-ltx'`;
       const [candidate] = await tx.select().from(studioJobsTable).where(and(
         eq(studioJobsTable.jobType, "video"),
         or(eq(studioJobsTable.stage, "kaggle_waiting"), eq(studioJobsTable.stage, "kaggle_generating")),
@@ -73,7 +73,7 @@ router.post("/claim", async (req, res): Promise<void> => {
       const leaseToken = randomUUID();
       const leaseExpiresAt = new Date(now.getTime() + LEASE_MS).toISOString();
       const candidateInput = candidate.input as Record<string, unknown>;
-      const engine = candidateInput.worker === "kaggle-animatediff" ? "kaggle-animatediff" : "kaggle-ltx";
+      const engine = "kaggle-ltx";
       const input = { ...candidateInput, worker: engine, kaggleLeaseToken: leaseToken, kaggleLeaseExpiresAt: leaseExpiresAt };
       const [updated] = await tx.update(studioJobsTable).set({
         status: "running", stage: "kaggle_generating", progress: 5,
@@ -118,7 +118,7 @@ router.post("/:jobId/heartbeat", async (req, res): Promise<void> => {
   const leaseToken = typeof req.body?.leaseToken === "string" ? req.body.leaseToken : "";
   const [job] = await db.select().from(studioJobsTable).where(and(eq(studioJobsTable.id, jobId), eq(studioJobsTable.jobType, "video"), eq(studioJobsTable.status, "running"))).limit(1);
   const input = job?.input as Record<string, unknown> | undefined;
-  if (!job || !["kaggle-ltx", "kaggle-animatediff"].includes(String(input?.worker ?? "")) || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
+  if (!job || input?.worker !== "kaggle-ltx" || input.kaggleLeaseToken !== leaseToken) { res.status(409).json({ error: "Job lease is no longer valid." }); return; }
   await db.update(studioJobsTable).set({ updatedAt: new Date(), message: "An Ella Kaggle video worker is generating the video." }).where(eq(studioJobsTable.id, jobId));
   res.json({ ok: true, leaseExpiresAt: new Date(Date.now() + LEASE_MS).toISOString() });
 });
