@@ -30,8 +30,8 @@ def main() -> None:
         ap.error("--frames must be between 8 and 32 for this T4 preset")
     if args.steps < 12 or args.steps > 32:
         ap.error("--steps must be between 12 and 32 for acceptable image detail")
-    if args.width % 8 or args.height % 8 or max(args.width, args.height) > 512:
-        ap.error("width and height must be multiples of 8 and no greater than 512 on T4")
+    if args.width % 8 or args.height % 8 or min(args.width, args.height) < 256 or max(args.width, args.height) > 512:
+        ap.error("width and height must be multiples of 8, between 256 and 512 on T4")
     if args.fps < 4 or args.fps > 24:
         ap.error("--fps must be between 4 and 24")
 
