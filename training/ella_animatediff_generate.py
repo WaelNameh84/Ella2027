@@ -21,7 +21,7 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=28)
     ap.add_argument("--width", type=int, default=512)
     ap.add_argument("--height", type=int, default=512)
-    ap.add_argument("--fps", type=int, default=8)
+    ap.add_argument("--fps", type=float, default=8.0)
     ap.add_argument("--seed", type=int, default=20261203)
     ap.add_argument("--character-lora", type=Path, default=Path("/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
     ap.add_argument("--lora-scale", type=float, default=0.85)
