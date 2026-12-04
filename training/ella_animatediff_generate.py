@@ -101,7 +101,7 @@ def main() -> None:
         print("ELLA_LOAD_IP_ADAPTER", flush=True)
         ip_dir = snapshot_download(
             repo_id="h94/IP-Adapter", cache_dir=str(CACHE), local_files_only=True,
-            allow_patterns=["models/ip-adapter_sd15.bin", "image_encoder/*", "image_encoder/**", "image_encoder/config.json"],
+            allow_patterns=["models/ip-adapter_sd15.bin", "models/image_encoder/*", "models/image_encoder/**", "models/image_encoder/config.json"],
         )
         pipe.load_ip_adapter(ip_dir, subfolder="models", weight_name="ip-adapter_sd15.bin")
         pipe.set_ip_adapter_scale(max(0.0, min(1.0, args.ip_adapter_scale)))
