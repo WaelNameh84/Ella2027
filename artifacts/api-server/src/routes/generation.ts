@@ -97,15 +97,15 @@ async function enqueueSceneJob(
   const selectedWorkerProvider = jobType === "video" && input.providerKeyId
     ? (await db.select({ provider: providerKeysTable.provider }).from(providerKeysTable).where(and(eq(providerKeysTable.id, String(input.providerKeyId)), eq(providerKeysTable.userId, userId), eq(providerKeysTable.serviceType, "video"), eq(providerKeysTable.enabled, true))).limit(1))[0]?.provider
     : undefined;
-  const isKaggleLtx = selectedWorkerProvider === "ella-kaggle-studio";
+  const isEllaAnimateDiff = selectedWorkerProvider === "ella-kaggle-studio";
 
   const [job] = await db.insert(studioJobsTable).values({
     userId,
     projectId,
     jobType,
-    stage: isKaggleLtx ? "kaggle_waiting" : "queued",
-    input: { ...input, sceneId, ...(isKaggleLtx ? { worker: "kaggle-ltx" } : {}) },
-    message: isKaggleLtx ? "Waiting for the Kaggle LTX worker." : "Waiting in the queue.",
+    stage: isEllaAnimateDiff ? "kaggle_waiting" : "queued",
+    input: { ...input, sceneId, ...(isEllaAnimateDiff ? { worker: "kaggle-animatediff" } : {}) },
+    message: isEllaAnimateDiff ? "Waiting for the Ella AnimateDiff Kaggle worker." : "Waiting in the queue.",
   }).returning();
   return job;
 }
