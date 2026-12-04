@@ -23,6 +23,8 @@ def main() -> None:
     ap.add_argument("--height", type=int, default=512)
     ap.add_argument("--fps", type=int, default=8)
     ap.add_argument("--seed", type=int, default=20261203)
+    ap.add_argument("--character-lora", type=Path, default=Path("/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
+    ap.add_argument("--lora-scale", type=float, default=0.85)
     ap.add_argument("--output", type=Path, default=DEFAULT_OUT / "ella_video.mp4")
     args = ap.parse_args()
 
@@ -88,6 +90,17 @@ def main() -> None:
         f"latent_channels={pipe.vae.config.latent_channels}",
         flush=True,
     )
+    if args.character_lora.is_file():
+        print(f"ELLA_LOAD_CHARACTER_LORA path={args.character_lora}", flush=True)
+        pipe.load_lora_weights(
+            str(args.character_lora.parent),
+            weight_name=args.character_lora.name,
+            adapter_name="ella-character",
+        )
+        pipe.set_adapters(["ella-character"], adapter_weights=[max(0.0, min(1.5, args.lora_scale))])
+    else:
+        print("ELLA_CHARACTER_LORA_NOT_FOUND: using base model without identity LoRA", flush=True)
+
     pipe.scheduler = DDIMScheduler.from_config(
         pipe.scheduler.config, clip_sample=False, beta_schedule="linear",
         timestep_spacing="linspace", steps_offset=1,
@@ -155,6 +168,8 @@ def main() -> None:
         raise SystemExit("ELLA_GENERATION_FAILED: MP4 output missing or too small.")
     report = {
         "status": "video_generated", "training_started": False,
+        "character_lora": str(args.character_lora) if args.character_lora.is_file() else None,
+        "character_lora_scale": args.lora_scale if args.character_lora.is_file() else None,
         "gpu": gpu.name, "base_model": BASE_MODEL,
         "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
         "prompt_used": prompt_used, "clip_token_limit": clip_limit,
