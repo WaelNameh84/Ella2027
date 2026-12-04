@@ -36,14 +36,23 @@ def render(job: dict, job_id: str, lease: str) -> Path:
            "--frames", str(frames), "--steps", "28",
            "--width", "512", "--height", "512", "--fps", "8",
            "--output", str(output)]
-    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=16 size=512x512", flush=True)
+    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size=512x512", flush=True)
     process = subprocess.Popen(cmd, cwd=str(REPO))
     last_heartbeat = time.monotonic()
     while process.poll() is None:
         time.sleep(20)
         if time.monotonic() - last_heartbeat >= 60:
-            request("POST", f"/kaggle-worker/{job_id}/heartbeat", json={"leaseToken": lease})
-            print(f"ELLA_HEARTBEAT job={job_id}", flush=True)
+            try:
+                request("POST", f"/kaggle-worker/{job_id}/heartbeat", json={"leaseToken": lease})
+                print(f"ELLA_HEARTBEAT job={job_id}", flush=True)
+            except requests.RequestException as heartbeat_exc:
+                # A transient heartbeat HTTP error must not abandon the live
+                # inference subprocess. Keep waiting for its actual exit code;
+                # completion/failure reporting will validate the lease.
+                response = getattr(heartbeat_exc, "response", None)
+                status = response.status_code if response is not None else "network"
+                detail = response.text[:300] if response is not None else str(heartbeat_exc)[:300]
+                print(f"ELLA_HEARTBEAT_RETRY status={status} detail={detail}", flush=True)
             last_heartbeat = time.monotonic()
     if process.returncode != 0:
         raise RuntimeError(f"AnimateDiff generator exited with code {process.returncode}.")
