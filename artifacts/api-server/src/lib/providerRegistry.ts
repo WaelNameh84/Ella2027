@@ -313,8 +313,18 @@ export function classifyProviderResponse(
       message: "Quota/billing limit: the provider reports no available quota or credits. This does not necessarily mean the API key is malformed, so the key remains enabled. Check the provider's Usage/Quota or Billing page, wait for any quota reset, or use another provider with available quota. The app did not purchase credits or change your plan.",
     };
   }
-  if (status === 401 || status === 403) {
-    return { status: "invalid", message: "The provider rejected this key. Check the key and its permissions." };
+  if (status === 401) {
+    return { status: "invalid", message: "The provider rejected the API key (HTTP 401). Verify the key value and authentication format." };
+  }
+  if (status === 403) {
+    const explicitCredentialFailure = /invalid[_ ]?(api[_ ]?)?key|incorrect[_ ]?(api[_ ]?)?key|authentication failed|unauthorized|token revoked|token expired|key expired/.test(lower);
+    if (explicitCredentialFailure) {
+      return { status: "invalid", message: "The provider explicitly rejected or expired this API key (HTTP 403)." };
+    }
+    return {
+      status: "unavailable",
+      message: "The provider returned HTTP 403 (access forbidden). This can mean missing model/API permissions, account restrictions, or endpoint access; it does not by itself prove the key is invalid. The saved key remains enabled.",
+    };
   }
   if (status === 429) {
     return { status: "rate_limited", message: "The provider is rate limiting this key. It remains enabled." };
