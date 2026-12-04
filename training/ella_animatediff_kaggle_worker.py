@@ -30,8 +30,11 @@ def render(job: dict, job_id: str, lease: str) -> Path:
     prompt = str(job.get("prompt") or "").strip()
     if not prompt:
         raise RuntimeError("Render returned an empty scene prompt.")
-    seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
-    frames = max(8, min(32, seconds * 8))
+    seconds = float(job.get("durationSeconds") or 4)
+    if seconds < 1 or seconds > 8:
+        raise RuntimeError(f"AnimateDiff T4 preset supports scene durations from 1 to 8 seconds; requested {seconds:g}s.")
+    frames = max(8, min(32, int(round(seconds * 8))))
+    fps = frames / seconds
     # Fit the requested project aspect ratio into the T4 512px budget instead
     # of silently rendering every project as a square.
     ratio = str(job.get("aspectRatio") or "16:9").lower().replace(" ", "")
@@ -41,7 +44,7 @@ def render(job: dict, job_id: str, lease: str) -> Path:
     output = OUT / f"ella_{job_id}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
            "--frames", str(frames), "--steps", "28",
-           "--width", str(width), "--height", str(height), "--fps", "8",
+           "--width", str(width), "--height", str(height), "--fps", str(fps),
            "--output", str(output)]
     reference_path = None
     if job.get("mode") == "image":
@@ -68,7 +71,7 @@ def render(job: dict, job_id: str, lease: str) -> Path:
         print("ELLA_CHARACTER_LORA_READY", str(CHARACTER_LORA), flush=True)
     else:
         print("ELLA_CHARACTER_LORA_MISSING: base model only; identity training has not been completed in this session.", flush=True)
-    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size={width}x{height} aspect={ratio}", flush=True)
+    print(f"ELLA_RENDER_START job={job_id} frames={frames} fps={fps:.3f} duration_target={seconds:.3f}s steps=28 size={width}x{height} aspect={ratio}", flush=True)
     process = subprocess.Popen(cmd, cwd=str(REPO))
     last_heartbeat = time.monotonic()
     while process.poll() is None:
