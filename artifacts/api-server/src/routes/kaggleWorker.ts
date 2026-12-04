@@ -92,15 +92,15 @@ router.post("/claim", async (req, res): Promise<void> => {
     res.json({
       job: {
         id: claimed.id, leaseToken: input.kaggleLeaseToken,
+        // Put actual scene action first: SD 1.5 CLIP only consumes 77 tokens.
+        // Old boilerplate and metadata occupied most of that limited prompt window.
         prompt: [
-          "Create this exact storyboard scene as one photorealistic continuous shot. Do not reuse the action, composition, opening frame, or events of another scene. Follow this scene's own description and visual prompt. Show one simple main action with natural movement. No montage, no scene changes, no text, symbols or overlays.",
-          `Storyboard scene number: ${scene.sortOrder + 1}; unique scene record: ${scene.id}.`,
-          `Scene title: ${scene.title}.`,
-          `Narrative action and events for THIS scene: ${scene.description}.`,
-          `Specific visual direction for THIS scene: ${scene.imagePrompt}.`,
-          `Camera: ${scene.shotType}; ${scene.cameraMovement}. Location: ${scene.location}. Lighting: ${scene.lighting}.`,
-          ...(project.characters ?? []).filter((character) => (scene.characterIds ?? []).includes(character.id)).map((character) => `${character.name}, appearance: ${character.description}, clothing: ${character.costume}.`)
-        ].join("\n").split(/\s+/).slice(0, 320).join(" "),
+          scene.description,
+          scene.imagePrompt,
+          ...(project.characters ?? []).filter((character) => (scene.characterIds ?? []).includes(character.id))
+            .map((character) => `${character.name}: ${character.description}; wearing ${character.costume}`),
+          `${scene.shotType} shot, ${scene.cameraMovement}, ${scene.location}, ${scene.lighting}; photorealistic, coherent natural motion, one continuous shot, no cuts, no text.`
+        ].filter(Boolean).join(". ").replace(/\\s+/g, " ").trim().slice(0, 1800),
         durationSeconds: scene.durationSeconds, aspectRatio: project.aspectRatio,
         fps: 24, resolution: 768,
         mode: input.mode === "image" ? "image" : "text",
