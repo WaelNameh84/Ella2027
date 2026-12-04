@@ -37,7 +37,9 @@ function jsonResponse(body, status = 200) {
 test("provider response classification distinguishes invalid, quota, rate, and outage", () => {
   assert.equal(classifyProviderResponse(200, "").status, "valid");
   assert.equal(classifyProviderResponse(401, "unauthorized").status, "invalid");
-  assert.equal(classifyProviderResponse(403, "permission denied").status, "invalid");
+  assert.equal(classifyProviderResponse(403, "permission denied").status, "unavailable");
+  assert.match(classifyProviderResponse(403, "permission denied").message, /key remains enabled/i);
+  assert.equal(classifyProviderResponse(403, "invalid API key").status, "invalid");
   assert.equal(classifyProviderResponse(403, "RESOURCE_EXHAUSTED: quota exceeded").status, "quota_limited");
   assert.equal(classifyProviderResponse(429, "rate limit").status, "rate_limited");
   assert.equal(classifyProviderResponse(429, "quota exhausted").status, "quota_limited");
