@@ -17,6 +17,7 @@ TOKEN = (os.environ.get("KAGGLE_LTX_WORKER_TOKEN")
 REPO = Path("/kaggle/working/ella-engine-source")
 GENERATOR = REPO / "training/ella_animatediff_generate.py"
 OUT = Path("/kaggle/working/ella_animatediff_jobs")
+CHARACTER_LORA = Path(os.environ.get("ELLA_CHARACTER_LORA", "/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
 OUT.mkdir(parents=True, exist_ok=True)
 HEADERS = {"Authorization": f"Bearer {TOKEN}", "X-Ella-Worker-Engine": "animatediff"}
 
@@ -27,6 +28,8 @@ def request(method: str, path: str, **kwargs):
 
 def render(job: dict, job_id: str, lease: str) -> Path:
     prompt = str(job.get("prompt") or "").strip()
+    if job.get("mode") == "image":
+        raise RuntimeError("AnimateDiff text-to-video worker does not yet support image conditioning; refusing to ignore the supplied reference image.")
     if not prompt:
         raise RuntimeError("Render returned an empty scene prompt.")
     seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
@@ -42,6 +45,11 @@ def render(job: dict, job_id: str, lease: str) -> Path:
            "--frames", str(frames), "--steps", "28",
            "--width", str(width), "--height", str(height), "--fps", "8",
            "--output", str(output)]
+    if CHARACTER_LORA.is_file():
+        cmd.extend(["--character-lora", str(CHARACTER_LORA)])
+        print("ELLA_CHARACTER_LORA_READY", str(CHARACTER_LORA), flush=True)
+    else:
+        print("ELLA_CHARACTER_LORA_MISSING: base model only; identity training has not been completed in this session.", flush=True)
     print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size={width}x{height} aspect={ratio}", flush=True)
     process = subprocess.Popen(cmd, cwd=str(REPO))
     last_heartbeat = time.monotonic()
