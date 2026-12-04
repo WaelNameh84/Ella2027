@@ -31,12 +31,18 @@ def render(job: dict, job_id: str, lease: str) -> Path:
         raise RuntimeError("Render returned an empty scene prompt.")
     seconds = max(1, min(4, int(round(float(job.get("durationSeconds") or 4)))))
     frames = max(8, min(32, seconds * 8))
+    # Fit the requested project aspect ratio into the T4 512px budget instead
+    # of silently rendering every project as a square.
+    ratio = str(job.get("aspectRatio") or "16:9").lower().replace(" ", "")
+    ratio_map = {"16:9": (512, 288), "9:16": (288, 512), "1:1": (512, 512),
+                 "4:3": (512, 384), "3:4": (384, 512), "21:9": (512, 216)}
+    width, height = ratio_map.get(ratio, (512, 288))
     output = OUT / f"ella_{job_id}.mp4"
     cmd = [sys.executable, str(GENERATOR), "--prompt", prompt,
            "--frames", str(frames), "--steps", "28",
-           "--width", "512", "--height", "512", "--fps", "8",
+           "--width", str(width), "--height", str(height), "--fps", "8",
            "--output", str(output)]
-    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size=512x512", flush=True)
+    print(f"ELLA_RENDER_START job={job_id} frames={frames} steps=28 size={width}x{height} aspect={ratio}", flush=True)
     process = subprocess.Popen(cmd, cwd=str(REPO))
     last_heartbeat = time.monotonic()
     while process.poll() is None:
