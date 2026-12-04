@@ -25,6 +25,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261203)
     ap.add_argument("--character-lora", type=Path, default=Path("/kaggle/working/ella_models/character_lora/pytorch_lora_weights.safetensors"))
     ap.add_argument("--lora-scale", type=float, default=0.85)
+    ap.add_argument("--reference-image", type=Path, default=None)
+    ap.add_argument("--ip-adapter-scale", type=float, default=0.65)
     ap.add_argument("--output", type=Path, default=DEFAULT_OUT / "ella_video.mp4")
     args = ap.parse_args()
 
@@ -90,6 +92,19 @@ def main() -> None:
         f"latent_channels={pipe.vae.config.latent_channels}",
         flush=True,
     )
+    if args.reference_image is not None:
+        if not args.reference_image.is_file():
+            raise SystemExit(f"ELLA_GENERATION_BLOCKED: reference image not found: {args.reference_image}")
+        from PIL import Image
+        with Image.open(args.reference_image) as ref_check:
+            ref_check.verify()
+        print("ELLA_LOAD_IP_ADAPTER", flush=True)
+        ip_dir = snapshot_download(
+            repo_id="h94/IP-Adapter", cache_dir=str(CACHE), local_files_only=True,
+            allow_patterns=["models/ip-adapter_sd15.bin", "image_encoder/*", "image_encoder/**", "image_encoder/config.json"],
+        )
+        pipe.load_ip_adapter(ip_dir, subfolder="models", weight_name="ip-adapter_sd15.bin")
+        pipe.set_ip_adapter_scale(max(0.0, min(1.0, args.ip_adapter_scale)))
     if args.character_lora.is_file():
         print(f"ELLA_LOAD_CHARACTER_LORA path={args.character_lora}", flush=True)
         pipe.load_lora_weights(
@@ -130,6 +145,12 @@ def main() -> None:
         flush=True,
     )
 
+    reference_image = None
+    if args.reference_image is not None:
+        from PIL import Image
+        reference_image = Image.open(args.reference_image).convert("RGB")
+        reference_image = reference_image.resize((args.width, args.height), Image.Resampling.LANCZOS)
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
     print(f"ELLA_INFERENCE_START frames={args.frames} steps={args.steps} resolution={args.width}x{args.height}", flush=True)
@@ -139,6 +160,7 @@ def main() -> None:
             num_frames=args.frames, height=args.height, width=args.width,
             num_inference_steps=args.steps, guidance_scale=7.0,
             generator=torch.Generator(device="cpu").manual_seed(args.seed),
+            **({"ip_adapter_image": reference_image} if reference_image is not None else {}),
         )
     print("ELLA_INFERENCE_DONE; validating decoded frames", flush=True)
     import numpy as np
@@ -170,6 +192,8 @@ def main() -> None:
         "status": "video_generated", "training_started": False,
         "character_lora": str(args.character_lora) if args.character_lora.is_file() else None,
         "character_lora_scale": args.lora_scale if args.character_lora.is_file() else None,
+        "reference_image": str(args.reference_image) if args.reference_image else None,
+        "ip_adapter_scale": args.ip_adapter_scale if args.reference_image else None,
         "gpu": gpu.name, "base_model": BASE_MODEL,
         "motion_adapter": MOTION_ADAPTER, "prompt": args.prompt,
         "prompt_used": prompt_used, "clip_token_limit": clip_limit,
