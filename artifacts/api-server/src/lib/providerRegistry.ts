@@ -360,7 +360,7 @@ export async function testProviderCredential(
     if (!expected) {
       return { status: "unavailable", message: "KAGGLE_LTX_WORKER_TOKEN is missing on the API server." };
     }
-    if (key !== expected) {
+    if (key.trim() !== expected) {
       return { status: "invalid", message: "This key does not match the Kaggle Wan2.2 worker token configured on the API server." };
     }
     const storageReady = Boolean(
