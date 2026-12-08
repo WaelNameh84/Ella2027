@@ -418,6 +418,26 @@ ensure_repo_exact_sha(COMFY_DIR/"custom_nodes"/"ComfyUI-VideoHelperSuite",
                       "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git", SHA_VHS, "VideoHelperSuite",
                       sanity_files=("__init__.py", "videohelpersuite/nodes.py", "videohelpersuite/server.py", "videohelpersuite/documentation.py", "videohelpersuite/latent_preview.py"))
 
+# PATCH: pinned ComfyUI-GGUF f0835067 returns (state_dict, arch, metadata)
+# when return_arch=True, but its gguf_clip_loader unpacks only two values.
+# Apply one exact, guarded compatibility fix; never silently patch changed source.
+GGUF_LOADER = COMFY_DIR / "custom_nodes" / "ComfyUI-GGUF" / "loader.py"
+if not GGUF_LOADER.is_file():
+    abort("ComfyUI-GGUF loader.py missing; cannot apply verified return-arity fix.")
+_gguf_loader_text = GGUF_LOADER.read_text(encoding="utf-8")
+_gguf_old = "    sd, arch = gguf_sd_loader(path, return_arch=True, is_text_model=True)"
+_gguf_new = "    sd, arch, _metadata = gguf_sd_loader(path, return_arch=True, is_text_model=True)"
+if _gguf_loader_text.count(_gguf_old) == 1:
+    _gguf_loader_text = _gguf_loader_text.replace(_gguf_old, _gguf_new, 1)
+    GGUF_LOADER.write_text(_gguf_loader_text, encoding="utf-8")
+elif _gguf_loader_text.count(_gguf_new) == 1:
+    print("[OK] ComfyUI-GGUF return-arity fix already present.")
+else:
+    abort("ComfyUI-GGUF loader.py does not match the pinned source signature; refusing an unsafe patch.")
+if _gguf_loader_text.count(_gguf_new) != 1 or _gguf_old in _gguf_loader_text:
+    abort("ComfyUI-GGUF return-arity patch verification failed.")
+print("[OK] ComfyUI-GGUF gguf_clip_loader now unpacks all three return values.")
+
 MODELS = COMFY_DIR / "models"
 UNET_DIR, LORA_DIR = MODELS/"unet", MODELS/"loras"
 VAE_DIR, CLIP_DIR = MODELS/"vae", MODELS/"clip"
