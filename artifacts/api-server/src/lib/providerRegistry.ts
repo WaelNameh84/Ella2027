@@ -357,10 +357,6 @@ export async function testProviderCredential(
   provider: string,
   key: string,
 ): Promise<{ status: ProviderStatus; message: string }> {
-  if (provider === "ella-kaggle-studio") {
-    const result = await (await import("./ellaKaggleStudio")).testEllaKaggleCredential(key);
-    return result;
-  }
   const definition = providerDefinitions[provider];
   if (provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID ?? "")) {
     return { status: "untested", message: "Set the 32-character CLOUDFLARE_ACCOUNT_ID server setting before testing Workers AI access." };
