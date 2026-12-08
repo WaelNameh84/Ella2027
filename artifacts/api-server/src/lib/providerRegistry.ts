@@ -196,7 +196,7 @@ export const providerDefinitions: Record<string, ProviderDefinition> = {
     officialUrl: "https://github.com/WaelNameh84/Ella2027",
   },
   "local-video-worker": {
-    label: "Ella Local GPU Worker",
+    label: "Wan2.2 Kaggle T4 (ComfyUI)",
     officialUrl: "https://github.com/Wan-Video/Wan2.2",
     testUrl: () => {
       const base = process.env.LOCAL_VIDEO_WORKER_URL?.trim().replace(/\/$/, "");
