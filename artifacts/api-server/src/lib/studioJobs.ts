@@ -275,7 +275,7 @@ async function callMediaProvider<T>(
         && classification.status === "unavailable";
       await db.update(providerKeysTable).set({
         ...(!preserveWanWorkerCredential ? { status: classification.status } : {}),
-        testMessage: preserveEllaCredential
+        testMessage: preserveWanWorkerCredential
           ? `Credential remains valid; generation/result step failed: ${classification.message}`
           : classification.message,
         cooldownUntil,
