@@ -4,7 +4,6 @@ import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isIP } from "node:net";
-import { generateWithEllaKaggleStudio } from "./ellaKaggleStudio";
 
 export class ProviderCallError extends Error {
   readonly providerStatus: number;
