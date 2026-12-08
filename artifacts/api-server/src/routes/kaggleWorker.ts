@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, asc, eq, lt, or } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db, projectsTable, providerKeysTable, scenesTable, studioJobsTable } from "@workspace/db";
+import { generatedAssetContentType, readGeneratedAsset } from "../lib/studioAssets";
 
 const router: IRouter = Router();
 const LEASE_MS = 5 * 60 * 1000;
@@ -80,6 +81,20 @@ router.post("/claim", async (req, res): Promise<void> => {
     const [scene] = await db.select().from(scenesTable).where(and(eq(scenesTable.id, sceneId), eq(scenesTable.projectId, claimed.projectId), eq(scenesTable.userId, claimed.userId))).limit(1);
     if (!project || !scene) throw new Error("The project or scene for this job no longer exists.");
     const upload = cloudinaryUploadDetails(project.id, scene.id, claimed.id);
+    const referenceBytes = input.mode === "image" && scene.assetUrl
+      ? await readGeneratedAsset(scene.assetUrl, project.id, scene.id)
+      : null;
+    const referenceContentType = scene.assetUrl ? generatedAssetContentType(scene.assetUrl) : null;
+    const referenceImageDataUrl = referenceBytes
+      ? `data:${referenceContentType ?? "image/jpeg"};base64,${referenceBytes.toString("base64")}`
+      : null;
+    const referenceImageUrl = input.mode === "image" && !referenceBytes
+      && /^https:\/\//i.test(scene.assetUrl ?? "")
+      ? scene.assetUrl
+      : null;
+    if (input.mode === "image" && !referenceImageDataUrl && !referenceImageUrl) {
+      throw new Error("The selected reference image could not be read by the Kaggle worker.");
+    }
     res.json({
       job: {
         id: claimed.id, leaseToken: input.kaggleLeaseToken,
@@ -95,7 +110,8 @@ router.post("/claim", async (req, res): Promise<void> => {
         durationSeconds: scene.durationSeconds, aspectRatio: project.aspectRatio,
         fps: 24, resolution: 768,
         mode: input.mode === "image" ? "image" : "text",
-        referenceImageUrl: input.mode === "image" ? scene.assetUrl : null,
+        referenceImageUrl,
+        referenceImageDataUrl,
         upload,
       },
     });
