@@ -263,7 +263,7 @@ test("provider catalog does not advertise providers without a wired adapter", ()
     assert.equal(ids.includes(unsupported), false, unsupported);
   }
   assert.equal(ids.includes("local-video-worker"), true);
-  assert.equal(ids.includes("ella-kaggle-studio"), true);
+  assert.equal(ids.includes("ella-kaggle-studio"), false);
   assert.equal(ids.includes("azure-speech"), true);
   assert.equal(ids.includes("google-speech"), true);
   assert.equal(ids.includes("google-tts"), true);
@@ -618,7 +618,7 @@ test("Kaggle scene queue preserves worker routing without sharing scene ownershi
 
   assert.deepEqual(plan.map((item) => item.input.sceneId), ["scene-a", "scene-b"]);
   assert.ok(plan.every((item) => item.stage === "kaggle_waiting"));
-  assert.ok(plan.every((item) => item.input.worker === "kaggle-ltx"));
+  assert.ok(plan.every((item) => item.input.worker === "kaggle-wan22"));
   assert.ok(plan.every((item) => item.input.mode === "text"));
   assert.ok(plan.every((item) => item.input.approvePotentialCharges === true));
   assert.notEqual(plan[0].input, plan[1].input);
