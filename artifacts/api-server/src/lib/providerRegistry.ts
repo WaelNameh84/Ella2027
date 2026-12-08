@@ -194,10 +194,7 @@ export const providerDefinitions: Record<string, ProviderDefinition> = {
   "local-video-worker": {
     label: "Wan2.2 Kaggle T4 (ComfyUI)",
     officialUrl: "https://github.com/Wan-Video/Wan2.2",
-    testUrl: () => {
-      const base = process.env.LOCAL_VIDEO_WORKER_URL?.trim().replace(/\/$/, "");
-      return base ? `${base}/health` : "";
-    },
+    testUrl: () => "",
     testHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
   },
   elevenlabs: {
@@ -358,6 +355,27 @@ export async function testProviderCredential(
   key: string,
 ): Promise<{ status: ProviderStatus; message: string }> {
   const definition = providerDefinitions[provider];
+  if (provider === "local-video-worker") {
+    const expected = process.env.KAGGLE_LTX_WORKER_TOKEN?.trim() ?? "";
+    if (!expected) {
+      return { status: "unavailable", message: "KAGGLE_LTX_WORKER_TOKEN is missing on the API server." };
+    }
+    if (key !== expected) {
+      return { status: "invalid", message: "This key does not match the Kaggle Wan2.2 worker token configured on the API server." };
+    }
+    const storageReady = Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME?.trim()
+      && process.env.CLOUDINARY_API_KEY?.trim()
+      && process.env.CLOUDINARY_API_SECRET?.trim()
+    );
+    if (!storageReady) {
+      return { status: "unavailable", message: "The Kaggle worker token matches, but Cloudinary storage is not configured on the API server." };
+    }
+    return {
+      status: "valid",
+      message: "Kaggle Wan2.2 worker token and Cloudinary settings match. This key check does not prove that a Kaggle session is currently online.",
+    };
+  }
   if (provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID ?? "")) {
     return { status: "untested", message: "Set the 32-character CLOUDFLARE_ACCOUNT_ID server setting before testing Workers AI access." };
   }
