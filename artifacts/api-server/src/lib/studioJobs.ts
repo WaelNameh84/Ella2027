@@ -957,7 +957,7 @@ async function processVideoJob(job: typeof studioJobsTable.$inferSelect): Promis
           : provider === "magic-hour"
             ? (requestedModel || "ltx-2.5")
             : provider === "local-video-worker"
-              ? (requestedModel || "wan2.2")
+              ? (requestedModel || "wan2.2-ti2v-5b")
           : (segments === 2 ? requestedModel : "minimax/video-01");
       return generateVideo(
         provider,
