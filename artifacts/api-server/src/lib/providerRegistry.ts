@@ -191,10 +191,6 @@ export const providerDefinitions: Record<string, ProviderDefinition> = {
     testUrl: () => "https://api.magichour.ai/v1/account",
     testHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
   },
-  "ella-kaggle-studio": {
-    label: "ELLA Kaggle GPU",
-    officialUrl: "https://github.com/WaelNameh84/Ella2027",
-  },
   "local-video-worker": {
     label: "Wan2.2 Kaggle T4 (ComfyUI)",
     officialUrl: "https://github.com/Wan-Video/Wan2.2",
@@ -287,7 +283,7 @@ export function getAllowedColabBaseUrl(value: string): string | null {
 
 const providersRequiringSuccessfulTest = new Set([
   "huggingface", "colab-t5", "cloudflare", "stability", "groq", "llama-free",
-  "assemblyai", "deepgram", "agnes", "magic-hour", "local-video-worker", "ella-kaggle-studio",
+  "assemblyai", "deepgram", "agnes", "magic-hour", "local-video-worker",
   "google-tts", "azure-speech",
 ]);
 export function providerRequiresSuccessfulTest(provider: string): boolean {
