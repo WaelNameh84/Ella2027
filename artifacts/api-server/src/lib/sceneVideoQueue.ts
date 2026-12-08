@@ -21,10 +21,10 @@ export function buildSceneVideoQueue(
         model: options.model,
         mode: "text" as const,
         approvePotentialCharges: true as const,
-        ...(options.localWorker ? { worker: "kaggle-ltx" as const } : {}),
+        ...(options.localWorker ? { worker: "kaggle-wan22" as const } : {}),
       },
       message: options.localWorker
-        ? "Queued automatically; waiting for the Kaggle LTX worker."
+        ? "Queued automatically; waiting for the Wan2.2 Kaggle worker."
         : "Queued automatically from the storyboard.",
       offsetMs: index,
     }));
