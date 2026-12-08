@@ -612,7 +612,7 @@ test("Kaggle scene queue preserves worker routing without sharing scene ownershi
     { id: "scene-a", sortOrder: 0 },
   ], {
     providerKeyId: "kaggle-provider",
-    model: "ella-kaggle-model",
+    model: "wan2.2-ti2v-5b",
     localWorker: true,
   });
 
