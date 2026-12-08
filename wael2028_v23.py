@@ -85,8 +85,10 @@ if not vram_all_gpus():
     abort("No readable NVIDIA GPU.")
 total, used, free = shutil.disk_usage(WORK)
 print(f"Disk free initially: {free/1e9:.2f} GB")
-if free < 16_000_000_000:
-    abort(f"Need at least 16 GB initially; found {free/1e9:.2f} GB.")
+# This is only an early safety floor for package installation and the small LoRA.
+# The exact model-storage requirement is calculated later, after checking verified reuse.
+if free < 4_000_000_000:
+    abort(f"Need at least 4 GB for setup; found {free/1e9:.2f} GB. The later model preflight calculates the exact remaining requirement.")
 
 print("\n[2/16] Protect existing Torch/CUDA environment")
 import torch
@@ -282,7 +284,7 @@ for name, version in PIP_INITIAL.items():
 CONSTRAINTS.write_text("\n".join(sorted(set(constraint_lines))))
 print(f"[constraints] {len(set(constraint_lines))} pins")
 
-cmd = [sys.executable, "-m", "pip", "install", "-q",
+cmd = [sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir",
        "-c", str(CONSTRAINTS), "--no-input",
        "--upgrade-strategy", "only-if-needed"] + PROJECT_PACKAGES
 r = subprocess.run(cmd, capture_output=True, text=True)
@@ -423,7 +425,17 @@ TEXT_ENCODER_DIR = MODELS/"text_encoders"
 IN_DIR = COMFY_DIR / "input"
 for folder in (UNET_DIR, LORA_DIR, VAE_DIR, CLIP_DIR, TEXT_ENCODER_DIR, IN_DIR):
     folder.mkdir(parents=True, exist_ok=True)
-shutil.copy2(LORA_PATH, LORA_DIR/LORA_PATH.name)
+LORA_MODEL_PATH = LORA_DIR/LORA_PATH.name
+if LORA_MODEL_PATH.exists():
+    if not verified(LORA_MODEL_PATH, LORA_SIZE, LORA_SHA):
+        abort(f"Existing ComfyUI LoRA path is present but invalid; refusing to overwrite: {LORA_MODEL_PATH}")
+    print("[reuse] ComfyUI LoRA path already verified.")
+else:
+    try:
+        os.link(LORA_PATH, LORA_MODEL_PATH)
+        print("[hardlink] LoRA shared with ComfyUI without duplicating 332 MB.")
+    except OSError as e:
+        abort(f"Could not hardlink LoRA on the Kaggle working filesystem; refusing an unbudgeted duplicate copy: {e}")
 
 print("\n[10/16] Aggregate disk check before downloads")
 specs = [
@@ -445,11 +457,11 @@ new_downloads    = sum(size for _, size, _, _, _ in pending)
 largest_part     = max((size for _, size, _, _, _ in pending), default=0)
 reserve          = 3_000_000_000
 _, _, free_now   = shutil.disk_usage(WORK)
-# UMT5 is copied into text_encoders after download; budget the second full copy too.
-te_copy_needed = (not (TEXT_ENCODER_DIR/TE_NAME).is_file()
-                  and ((CLIP_DIR/TE_NAME).is_file()
-                       or any(p == CLIP_DIR/TE_NAME for p, *_ in pending)))
-extra_copy = TE_SIZE if te_copy_needed else 0
+# UMT5 is exposed in both ComfyUI search folders through a hardlink, not a second 3.66 GB copy.
+te_alias = TEXT_ENCODER_DIR/TE_NAME
+if te_alias.exists() and not verified(te_alias, TE_SIZE, TE_SHA):
+    abort(f"Existing text_encoders UMT5 file is invalid; refusing to overwrite: {te_alias}")
+extra_copy = 0
 peak_a = existing_pending + largest_part + extra_copy
 peak_b = new_downloads + extra_copy
 need   = max(peak_a, peak_b) + reserve
@@ -494,11 +506,17 @@ download_report = {}
 for path, size, sha, url, label in specs:
     download_report[label] = safe_download(url, path, size, sha, label)
 
-# Copy TE to both clip and text_encoders so CLIPLoaderGGUF finds it regardless of
-# the exact path it uses in this ComfyUI version.
-if (CLIP_DIR/TE_NAME).exists() and not (TEXT_ENCODER_DIR/TE_NAME).exists():
-    shutil.copy2(CLIP_DIR/TE_NAME, TEXT_ENCODER_DIR/TE_NAME)
-    print(f"[copy] {TE_NAME} also to text_encoders/")
+# Expose UMT5 in both ComfyUI search folders without duplicating its 3.66 GB payload.
+te_source = CLIP_DIR/TE_NAME
+te_alias = TEXT_ENCODER_DIR/TE_NAME
+if verified(te_source, TE_SIZE, TE_SHA) and not te_alias.exists():
+    try:
+        os.link(te_source, te_alias)
+        print(f"[hardlink] {TE_NAME} also visible in text_encoders/ (no second payload).")
+    except OSError as e:
+        abort(f"Could not hardlink UMT5 into text_encoders; refusing an unbudgeted 3.66 GB copy: {e}")
+elif not verified(te_alias, TE_SIZE, TE_SHA):
+    abort("UMT5 text_encoders alias missing or invalid after model download.")
 
 print("\n[12/16] Download and validate reference image (deer smoke test)")
 from PIL import Image
