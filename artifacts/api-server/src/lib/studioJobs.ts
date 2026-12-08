@@ -156,7 +156,7 @@ function safeJobError(error: unknown): string {
 
 function supportsJob(provider: string, jobType: JobKind): boolean {
   if (jobType === "image") return ["openai", "stability", "replicate", "huggingface"].includes(provider);
-  if (jobType === "video") return ["replicate", "fal", "agnes", "magic-hour", "local-video-worker", "ella-kaggle-studio"].includes(provider);
+  if (jobType === "video") return ["local-video-worker"].includes(provider);
   if (jobType === "voice") return ["elevenlabs", "openai", "openai-audio", "google-tts", "azure-speech", "piper-local"].includes(provider);
   return false;
 }
@@ -271,10 +271,10 @@ async function callMediaProvider<T>(
       // saving its output. That is a job/result failure, not proof that the
       // shared worker credential became invalid. Keep this provider key valid
       // so the user is not forced into a retest/retry loop after every clip.
-      const preserveEllaCredential = row.provider === "ella-kaggle-studio"
+      const preserveWanWorkerCredential = row.provider === "local-video-worker"
         && classification.status === "unavailable";
       await db.update(providerKeysTable).set({
-        ...(!preserveEllaCredential ? { status: classification.status } : {}),
+        ...(!preserveWanWorkerCredential ? { status: classification.status } : {}),
         testMessage: preserveEllaCredential
           ? `Credential remains valid; generation/result step failed: ${classification.message}`
           : classification.message,
@@ -958,8 +958,6 @@ async function processVideoJob(job: typeof studioJobsTable.$inferSelect): Promis
             ? (requestedModel || "ltx-2.5")
             : provider === "local-video-worker"
               ? (requestedModel || "wan2.2")
-              : provider === "ella-kaggle-studio"
-                ? (requestedModel || "ella-studio")
           : (segments === 2 ? requestedModel : "minimax/video-01");
       return generateVideo(
         provider,
@@ -1093,7 +1091,7 @@ async function processNextJob(): Promise<void> {
     const jobProviderKeyId = String((job.input as JobInput).providerKeyId ?? "");
     const localFreeVoice = job.jobType === "voice"
       && [FREE_TEST_PROVIDER_KEY, PIPER_LOCAL_PROVIDER_KEY].includes(jobProviderKeyId);
-    const localFreeVideo = job.jobType === "video" && Boolean(jobProviderKeyId) && ["local-video-worker", "ella-kaggle-studio"].includes((await db.select({ provider: providerKeysTable.provider }).from(providerKeysTable).where(and(
+    const localFreeVideo = job.jobType === "video" && Boolean(jobProviderKeyId) && ["local-video-worker"].includes((await db.select({ provider: providerKeysTable.provider }).from(providerKeysTable).where(and(
       eq(providerKeysTable.id, jobProviderKeyId),
       eq(providerKeysTable.userId, job.userId),
       eq(providerKeysTable.serviceType, "video"),
