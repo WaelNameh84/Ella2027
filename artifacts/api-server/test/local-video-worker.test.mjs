@@ -54,15 +54,14 @@ test("Auto Studio exposes expanded formats, per-scene timing, review gate, and r
   assert.match(app, /scenesNeedingVoice/);
 });
 
-test("GPU worker contract supports automatic model selection and capability-aware splitting", async () => {
+test("Kaggle is the only video execution path; generic direct worker adapter is disabled", async () => {
   const fs = await import("node:fs/promises");
   const media = await fs.readFile(new URL("../src/lib/mediaGeneration.ts", import.meta.url), "utf8");
   const docs = await fs.readFile(new URL("../../../docs/LOCAL_VIDEO_WORKER.md", import.meta.url), "utf8");
-  assert.match(media, /\/capabilities/);
-  assert.match(media, /recommended_model/);
-  assert.match(media, /estimated_vram_gb/);
-  assert.match(media, /auto_split/);
-  assert.match(docs, /supports_auto_split/);
+  assert.doesNotMatch(media, /LOCAL_VIDEO_WORKER_URL|localVideoWorkerPrediction/);
+  assert.match(media, /Wan2\.2 video jobs must be claimed by the Kaggle worker queue/);
+  assert.match(docs, /Wan2\.2 Kaggle T4 Worker/);
+  assert.match(docs, /training\/ella_wan22_kaggle_worker\.py/);
 });
 
 test("one-click storyboard generation queues scenes for the Wan2.2 Kaggle worker", async () => {
