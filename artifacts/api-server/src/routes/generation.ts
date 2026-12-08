@@ -40,7 +40,7 @@ function userIdOf(res: Response): string {
 
 function supportedProvider(provider: string, jobType: JobKind): boolean {
   if (jobType === "image") return ["openai", "stability", "replicate", "huggingface", "ai-horde"].includes(provider);
-  if (jobType === "video") return ["replicate", "fal", "agnes", "magic-hour", "local-video-worker", "ella-kaggle-studio"].includes(provider);
+  if (jobType === "video") return ["local-video-worker"].includes(provider);
   return ["elevenlabs", "openai", "openai-audio", "google-tts", "azure-speech"].includes(provider);
 }
 
@@ -97,15 +97,14 @@ async function enqueueSceneJob(
   const selectedWorkerProvider = jobType === "video" && input.providerKeyId
     ? (await db.select({ provider: providerKeysTable.provider }).from(providerKeysTable).where(and(eq(providerKeysTable.id, String(input.providerKeyId)), eq(providerKeysTable.userId, userId), eq(providerKeysTable.serviceType, "video"), eq(providerKeysTable.enabled, true))).limit(1))[0]?.provider
     : undefined;
-  const isKaggleLtx = selectedWorkerProvider === "ella-kaggle-studio";
-  const isKaggleAnimateDiff = selectedWorkerProvider === "local-video-worker";
+  const isWan22Worker = selectedWorkerProvider === "local-video-worker";
   const [job] = await db.insert(studioJobsTable).values({
     userId,
     projectId,
     jobType,
-    stage: (isKaggleLtx || isKaggleAnimateDiff) ? "kaggle_waiting" : "queued",
-    input: { ...input, sceneId, ...(isKaggleLtx ? { worker: "kaggle-ltx" } : {}), ...(isKaggleAnimateDiff ? { worker: "kaggle-animatediff" } : {}) },
-    message: isKaggleLtx ? "Waiting for the Kaggle LTX worker." : isKaggleAnimateDiff ? "Waiting for the Ella AnimateDiff T4 worker." : "Waiting in the queue.",
+    stage: isWan22Worker ? "kaggle_waiting" : "queued",
+    input: { ...input, sceneId, ...(isWan22Worker ? { worker: "kaggle-wan22" } : {}) },
+    message: isWan22Worker ? "Waiting for the Wan2.2 Kaggle T4 worker." : "Waiting in the queue.",
   }).returning();
   return job;
 }
