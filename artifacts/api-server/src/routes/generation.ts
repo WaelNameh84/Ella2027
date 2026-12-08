@@ -192,7 +192,7 @@ router.post("/projects/:projectId/scenes/:sceneId/jobs/video", async (req, res):
         eq(providerKeysTable.enabled, true),
       )).limit(1))[0]
     : undefined;
-  const isLocalGpuWorker = ["local-video-worker", "ella-kaggle-studio"].includes(selectedVideoKey?.provider ?? "");
+  const isLocalGpuWorker = selectedVideoKey?.provider === "local-video-worker";
   if (await isZeroSpendMode(userId) && !isLocalGpuWorker) {
     res.status(403).json({ error: ZERO_SPEND_ERROR });
     return;
