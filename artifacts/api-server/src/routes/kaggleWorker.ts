@@ -3,6 +3,7 @@ import { and, asc, eq, lt, or } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db, projectsTable, providerKeysTable, scenesTable, studioJobsTable } from "@workspace/db";
 import { generatedAssetContentType, readGeneratedAsset } from "../lib/studioAssets";
+import { downloadPublicHttps } from "../lib/mediaGeneration";
 
 const router: IRouter = Router();
 const LEASE_MS = 5 * 60 * 1000;
@@ -82,18 +83,25 @@ router.post("/claim", async (req, res): Promise<void> => {
     const [scene] = await db.select().from(scenesTable).where(and(eq(scenesTable.id, sceneId), eq(scenesTable.projectId, claimed.projectId), eq(scenesTable.userId, claimed.userId))).limit(1);
     if (!project || !scene) throw new Error("The project or scene for this job no longer exists.");
     const upload = cloudinaryUploadDetails(project.id, scene.id, claimed.id);
-    const referenceBytes = input.mode === "image" && scene.assetUrl
-      ? await readGeneratedAsset(scene.assetUrl, project.id, scene.id)
+    let referenceBytes: Buffer | null = null;
+    if (input.mode === "image" && scene.assetUrl) {
+      referenceBytes = await readGeneratedAsset(scene.assetUrl, project.id, scene.id);
+      if (!referenceBytes && /^https:\/\//i.test(scene.assetUrl)) {
+        referenceBytes = await downloadPublicHttps(scene.assetUrl, 20 * 1024 * 1024);
+      }
+    }
+    const referenceContentType = referenceBytes
+      ? (referenceBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        ? "image/png"
+        : referenceBytes.subarray(0, 4).toString("ascii") === "RIFF"
+          && referenceBytes.subarray(8, 12).toString("ascii") === "WEBP"
+          ? "image/webp"
+          : generatedAssetContentType(scene.assetUrl ?? "") ?? "image/jpeg")
       : null;
-    const referenceContentType = scene.assetUrl ? generatedAssetContentType(scene.assetUrl) : null;
     const referenceImageDataUrl = referenceBytes
-      ? `data:${referenceContentType ?? "image/jpeg"};base64,${referenceBytes.toString("base64")}`
+      ? `data:${referenceContentType};base64,${referenceBytes.toString("base64")}`
       : null;
-    const referenceImageUrl = input.mode === "image" && !referenceBytes
-      && /^https:\/\//i.test(scene.assetUrl ?? "")
-      ? scene.assetUrl
-      : null;
-    if (input.mode === "image" && !referenceImageDataUrl && !referenceImageUrl) {
+    if (input.mode === "image" && !referenceImageDataUrl) {
       throw new Error("The selected reference image could not be read by the Kaggle worker.");
     }
     res.json({
@@ -111,7 +119,7 @@ router.post("/claim", async (req, res): Promise<void> => {
         durationSeconds: scene.durationSeconds, aspectRatio: project.aspectRatio,
         fps: 24, resolution: 768,
         mode: input.mode === "image" ? "image" : "text",
-        referenceImageUrl,
+        referenceImageUrl: null,
         referenceImageDataUrl,
         upload,
       },
