@@ -798,7 +798,7 @@ export async function generateVideo(
     return generateWithEllaKaggleStudio(key, prompt, durationSeconds, aspectRatio, referenceImage);
   }
   if (provider === "local-video-worker") {
-    return localVideoWorkerPrediction(key, model || "wan2.2", prompt, referenceImage, durationSeconds, aspectRatio);
+    return localVideoWorkerPrediction(key, model || "wan2.2-ti2v-5b", prompt, referenceImage, durationSeconds, aspectRatio);
   }
   if (provider === "magic-hour") {
     const videoUrl = await magicHourVideoPrediction(
