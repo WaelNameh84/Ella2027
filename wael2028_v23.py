@@ -1033,10 +1033,15 @@ print("\n[SMOKE TEST COMPLETE] Both test MP4s passed the checks above. This is n
 print("\n[WORKER] Starting the persistent Wan2.2 Kaggle worker for Ella2027")
 WAN22_WORKER_SOURCE = (
     "https://raw.githubusercontent.com/WaelNameh84/Ella2027/"
-    "feature/ella-cinematic-engine-lab/training/ella_wan22_kaggle_worker.py"
+    "4b2bf00cc5430a3932b5677758bfabc230035ded/training/ella_wan22_kaggle_worker.py"
 )
-with urllib.request.urlopen(WAN22_WORKER_SOURCE, timeout=45) as response:
+worker_headers = {"User-Agent": "Ella2027-Kaggle-Worker/1.0"}
+github_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+if github_token:
+    worker_headers["Authorization"] = f"Bearer {github_token}"
+worker_request = urllib.request.Request(WAN22_WORKER_SOURCE, headers=worker_headers)
+with urllib.request.urlopen(worker_request, timeout=45) as response:
     wan22_worker_code = response.read().decode("utf-8")
-compile(wan22_worker_code, "ella_wan22_kaggle_worker.py", "exec")
-exec(compile(wan22_worker_code, "ella_wan22_kaggle_worker.py", "exec"), globals())
-main()
+worker_namespace = {"__name__": "ella_wan22_kaggle_worker"}
+exec(compile(wan22_worker_code, "ella_wan22_kaggle_worker.py", "exec"), worker_namespace)
+worker_namespace["main"]()
