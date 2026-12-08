@@ -49,8 +49,9 @@ router.post("/claim", async (req, res): Promise<void> => {
     const now = new Date();
     const expiredBefore = new Date(now.getTime() - LEASE_MS);
     const claimed = await db.transaction(async (tx) => {
-      const requestedEngine = String(req.headers["x-ella-worker-engine"] ?? "wan22").toLowerCase();
-      if (requestedEngine !== "wan22") throw new Error("Unsupported Kaggle worker engine. This deployment accepts Wan2.2 only.");
+      const requestedHeader = String(req.headers["x-ella-worker-engine"] ?? "wan22").toLowerCase();
+      const requestedEngine = requestedHeader === "wan22" ? "kaggle-wan22" : "";
+      if (!requestedEngine) throw new Error("Unsupported Kaggle worker engine. This deployment accepts Wan2.2 only.");
       const candidates = await tx.select().from(studioJobsTable).where(and(
         eq(studioJobsTable.jobType, "video"),
         or(eq(studioJobsTable.stage, "kaggle_waiting"), eq(studioJobsTable.stage, "kaggle_generating")),
