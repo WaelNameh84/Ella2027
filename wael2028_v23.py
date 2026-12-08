@@ -1029,3 +1029,14 @@ print("  VAE SHA256 checked against pinned repository revision.")
 print("Reference image is a deer: pipeline smoke test only, not Ella identity validation.")
 print("Kaggle execution: this cell has NOT been executed by the assistant.")
 print("\n[SMOKE TEST COMPLETE] Both test MP4s passed the checks above. This is not a production-readiness or Ella-identity certification.")
+
+print("\n[WORKER] Starting the persistent Wan2.2 Kaggle worker for Ella2027")
+WAN22_WORKER_SOURCE = (
+    "https://raw.githubusercontent.com/WaelNameh84/Ella2027/"
+    "feature/ella-cinematic-engine-lab/training/ella_wan22_kaggle_worker.py"
+)
+with urllib.request.urlopen(WAN22_WORKER_SOURCE, timeout=45) as response:
+    wan22_worker_code = response.read().decode("utf-8")
+compile(wan22_worker_code, "ella_wan22_kaggle_worker.py", "exec")
+exec(compile(wan22_worker_code, "ella_wan22_kaggle_worker.py", "exec"), globals())
+main()
