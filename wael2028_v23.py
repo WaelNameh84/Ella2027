@@ -414,7 +414,7 @@ ensure_repo_exact_sha(COMFY_DIR/"custom_nodes"/"ComfyUI-GGUF",
                       sanity_files=("nodes.py",))
 ensure_repo_exact_sha(COMFY_DIR/"custom_nodes"/"ComfyUI-VideoHelperSuite",
                       "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git", SHA_VHS, "VideoHelperSuite",
-                      sanity_files=("videohelpersuite/__init__.py", "videohelpersuite/nodes.py"))
+                      sanity_files=("__init__.py", "videohelpersuite/nodes.py", "videohelpersuite/server.py", "videohelpersuite/documentation.py", "videohelpersuite/latent_preview.py"))
 
 MODELS = COMFY_DIR / "models"
 UNET_DIR, LORA_DIR = MODELS/"unet", MODELS/"loras"
