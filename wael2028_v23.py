@@ -16,6 +16,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LORA_PATH = WORK / "Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors"
 LORA_SIZE = 332_348_584
 LORA_SHA  = "0ace5244e3d1256f884662c261b017249796cf5b95f05d5ed93cc02a478967b8"
+LORA_URL  = "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/LoRAs/Wan22-Turbo/Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors"
 
 GGUF_NAME = "Wan2_2-TI2V-5B-Turbo-Q4_K_M.gguf"
 GGUF_URL  = "https://huggingface.co/hum-ma/Wan2.2-TI2V-5B-Turbo-GGUF/resolve/main/Wan2_2-TI2V-5B-Turbo-Q4_K_M.gguf"
@@ -129,10 +130,35 @@ PIP_CHECK_INITIAL = subprocess.run(
 print(f"torch={TORCH_BEFORE} cuda={CUDA_BEFORE} tv={TV_BEFORE} ta={TA_BEFORE}")
 print(f"Installed packages: {len(PIP_INITIAL)}")
 
-print("\n[3/16] Verify existing Turbo LoRA (no download)")
+print("\n[3/16] Ensure Turbo LoRA exists and is SHA256-verified")
 if not verified(LORA_PATH, LORA_SIZE, LORA_SHA):
-    abort(f"LoRA missing or size/SHA mismatch: {LORA_PATH}")
-print("[OK] LoRA size+SHA verified (existing file reused).")
+    LORA_PART = LORA_PATH.with_name(LORA_PATH.name + ".part")
+    LORA_PART.unlink(missing_ok=True)
+    print(f"[download] Turbo LoRA -> {LORA_PATH}")
+    req = urllib.request.Request(LORA_URL, headers={"User-Agent": "Ella2027-Kaggle/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as response, open(LORA_PART, "wb") as out:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+            out.flush()
+            os.fsync(out.fileno())
+        got_size = LORA_PART.stat().st_size
+        got_sha = sha256_file(LORA_PART)
+        if got_size != LORA_SIZE or got_sha != LORA_SHA:
+            LORA_PART.unlink(missing_ok=True)
+            abort(f"Downloaded LoRA failed verification: size={got_size} sha256={got_sha}")
+        os.replace(LORA_PART, LORA_PATH)
+    except Exception:
+        LORA_PART.unlink(missing_ok=True)
+        raise
+else:
+    print("[reuse] Existing Turbo LoRA passed size+SHA256.")
+if not verified(LORA_PATH, LORA_SIZE, LORA_SHA):
+    abort(f"LoRA verification failed after download/reuse: {LORA_PATH}")
+print("[OK] Turbo LoRA verified; safe to copy into ComfyUI.")
 
 print("\n[4/16] Inspect LoRA tensor pairs (structural only)")
 from safetensors import safe_open
