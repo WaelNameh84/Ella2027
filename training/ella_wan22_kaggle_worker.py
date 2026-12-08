@@ -8,6 +8,7 @@ the MP4 to the signed Cloudinary target supplied by Ella.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import random
@@ -112,24 +113,35 @@ def start_comfyui():
     raise RuntimeError("ComfyUI API did not become ready within 300 seconds.")
 
 
-def download_reference(url: str, job_id: str) -> str:
-    if not url:
+def download_reference(url: str, job_id: str, data_url: str = "") -> str:
+    if data_url:
+        if not data_url.startswith("data:image/") or "," not in data_url:
+            raise RuntimeError("Ella supplied an invalid reference image data URL.")
+        header, encoded = data_url.split(",", 1)
+        content_type = header[5:].split(";", 1)[0].lower()
+        if content_type not in ("image/jpeg", "image/png", "image/webp"):
+            raise RuntimeError("Reference image type must be JPEG, PNG, or WebP.")
+        try:
+            image_bytes = base64.b64decode(encoded, validate=True)
+        except Exception as exc:
+            raise RuntimeError("Reference image data is not valid base64.") from exc
+    elif url:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme != "https":
+            raise RuntimeError("Reference image URL must use HTTPS.")
+        response = requests.get(url, timeout=60)
+        response.raise_for_status()
+        image_bytes = response.content
+        content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+    else:
         return ""
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https":
-        raise RuntimeError("Reference image URL must use HTTPS.")
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
-    if len(response.content) > 20 * 1024 * 1024:
-        raise RuntimeError("Reference image exceeds 20 MB.")
-    suffix = ".jpg"
-    content_type = response.headers.get("content-type", "").lower()
-    if "png" in content_type:
-        suffix = ".png"
+    if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+        raise RuntimeError("Reference image is empty or exceeds 20 MB.")
+    suffix = ".png" if content_type == "image/png" else ".webp" if content_type == "image/webp" else ".jpg"
     name = f"ella_ref_{job_id}{suffix}"
     uploaded = requests.post(
         COMFY + "/upload/image",
-        files={"image": (name, response.content, content_type or "image/jpeg")},
+        files={"image": (name, image_bytes, content_type or "image/jpeg")},
         data={"type": "input", "overwrite": "true"},
         timeout=60,
     )
@@ -243,7 +255,10 @@ def render(job: dict, comfy_proc) -> Path:
         raise RuntimeError(f"Requested scene duration must be between 1 and {MAX_JOB_SECONDS} seconds.")
     ratio = str(job.get("aspectRatio") or "16:9")
     width, height = (480, 832) if ratio in ("9:16", "3:4") else ((832, 480) if ratio == "16:9" else (640, 640))
-    image_name = download_reference(str(job.get("referenceImageUrl") or ""), str(job["id"]))
+    image_name = download_reference(
+        str(job.get("referenceImageUrl") or ""), str(job["id"]),
+        str(job.get("referenceImageDataUrl") or "")
+    )
     pieces = []
     remaining = seconds
     segment = 0
@@ -288,6 +303,8 @@ def render(job: dict, comfy_proc) -> Path:
     duration = float(json.loads(probe.stdout).get("format", {}).get("duration", 0))
     if abs(duration - seconds) > 0.5 or final.stat().st_size < 50_000:
         raise RuntimeError(f"Final MP4 verification failed: duration={duration}, bytes={final.stat().st_size}")
+    if final.stat().st_size > 100 * 1024 * 1024:
+        raise RuntimeError("Generated MP4 exceeds the 100 MB Cloudinary worker limit.")
     return final
 
 
