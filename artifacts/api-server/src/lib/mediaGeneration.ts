@@ -794,9 +794,6 @@ export async function generateVideo(
   durationSeconds = 5,
   aspectRatio = "16:9",
 ): Promise<Buffer> {
-  if (provider === "ella-kaggle-studio") {
-    return generateWithEllaKaggleStudio(key, prompt, durationSeconds, aspectRatio, referenceImage);
-  }
   if (provider === "local-video-worker") {
     return localVideoWorkerPrediction(key, model || "wan2.2-ti2v-5b", prompt, referenceImage, durationSeconds, aspectRatio);
   }
