@@ -18,7 +18,7 @@ test("Wan2.2 Kaggle worker contract uses one matching engine across API, queue, 
   assert.match(queue, /worker: "kaggle-wan22"/);
   assert.match(queue, /Wan2\.2 Kaggle worker/);
   assert.match(workerRoutes, /x-ella-worker-engine/);
-  assert.match(workerRoutes, /requestedEngine !== "wan22"/);
+  assert.match(workerRoutes, /requestedHeader === "wan22" \? "kaggle-wan22" : ""/);
   assert.match(workerRoutes, /input\.worker !== "kaggle-wan22"/);
   assert.match(workerRoutes, /wan22-\$\{jobId\}/);
   assert.doesNotMatch(workerRoutes, /kaggle-ltx|kaggle-animatediff|ltx-\$\{jobId\}/);
