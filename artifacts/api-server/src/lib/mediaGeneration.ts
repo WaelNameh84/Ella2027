@@ -631,7 +631,7 @@ async function localVideoWorkerPrediction(
   let maxClipSeconds = 30;
   let supportsAutoSplit = false;
   const autoModelRequested = !model || model === "auto";
-  let effectiveModel = autoModelRequested ? "wan2.2" : model;
+  let effectiveModel = autoModelRequested ? "wan2.2-ti2v-5b" : model;
   try {
     const capabilityResponse = await fetch(`${root}/capabilities`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
@@ -655,7 +655,7 @@ async function localVideoWorkerPrediction(
         const compatible = Object.entries(models)
           .filter(([, value]) => value && typeof value === "object" && canFit(value as Record<string, unknown>))
           .sort(([, a], [, b]) => Number((a as Record<string, unknown>).estimated_vram_gb ?? 999) - Number((b as Record<string, unknown>).estimated_vram_gb ?? 999));
-        effectiveModel = compatible[0]?.[0] || "wan2.2";
+        effectiveModel = compatible[0]?.[0] || "wan2.2-ti2v-5b";
       }
       const selected = models[effectiveModel] && typeof models[effectiveModel] === "object"
         ? models[effectiveModel] as Record<string, unknown> : capabilityData;
