@@ -1,5 +1,16 @@
 # Ella2027 — التعديلات المضافة
 
+## تحديث 8 ديسمبر 2026 — المسار النشط للفيديو
+- المسار الوحيد المعتمد الآن هو `local-video-worker` المتصل بعامل Wan2.2 داخل Kaggle.
+- معرّف العامل الموحد في المهام هو `kaggle-wan22`، ورأس اتصال Kaggle هو `X-Ella-Worker-Engine: wan22`.
+- خلية `wael2028_v23.py` تشغّل عامل `training/ella_wan22_kaggle_worker.py` بعد فحوصات Wan2.2 وTurbo LoRA.
+- تُحفظ النتيجة في Cloudinary عبر توقيع ينشئه API.
+- الإعداد القديم `LOCAL_VIDEO_WORKER_URL` وخدمة `services/ella-gpu-worker` العامة ليسا جزءاً من المسار النشط.
+- فحوصات GitHub Actions على commit `1cf9b91b30d5c5b49454bf3c1db59b8aac751e73` نجحت: TypeScript، API tests، build، GPU worker tests، وفحوصات Kaggle.
+- لم يُنفّذ توليد فيديو حي على جلسة Kaggle في هذا الفحص؛ لا تُعد اختبارات البناء بديلاً عن ذلك.
+
+> الأقسام التالية سجل تاريخي للتكاملات السابقة، وليست تعليمات تشغيل للمسار الحالي.
+
 ## ما أُضيف
 - مزوّد فيديو جديد باسم `Ella Local GPU Worker` يظهر ضمن إعدادات مزوّدات الفيديو.
 - فحص صحة العامل عبر `GET /health` باستخدام Bearer token.
