@@ -582,7 +582,7 @@ def build_workflow(use_lora, prefix):
         "10": {"class_type": "VHS_VideoCombine", "inputs": {
             "images": ["9", 0], "frame_rate": 16, "loop_count": 0,
             "filename_prefix": prefix, "format": "video/h264-mp4", "pix_fmt": "yuv420p",
-            "crf": 19, "save_metadata": True}}
+            "crf": 19, "save_metadata": True, "pingpong": False, "save_output": True}}
     }
     if use_lora:
         wf["11"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
